@@ -1,6 +1,6 @@
 {
   "name": "beautiful-devops",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Build, review, and port platform and infrastructure: three skills distilled from the facta platform playbook (everything as code, default deny, tested backups), plus a policy pack that proves each rule fires.",
   "license": "MIT",
   "author": {
