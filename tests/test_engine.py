@@ -460,6 +460,30 @@ spec:
         self.assertEqual(findings[0].line, self.line_of(doc, "value: hunter2"))
 
 
+    def test_multi_document_lines_are_file_absolute(self):
+        doc = """\
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: prod
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: prod
+spec:
+  template:
+    spec:
+      containers:
+        - name: web
+          image: registry.example.com/api:latest
+"""
+        hits = [f for f in engine.scan_text(doc, "multi.yaml") if f.rule == "images-mutable-tag"]
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0].line, self.line_of(doc, "registry.example.com/api:latest"))
+
+
 class SignedAdmissionTest(unittest.TestCase):
     WORKLOAD = """\
 apiVersion: apps/v1

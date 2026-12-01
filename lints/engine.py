@@ -254,7 +254,7 @@ def _element_line(
 ) -> int:
     """The parser locs line for an element, falling back to the doc start."""
     line_num = locs.get(tuple(path), 0)
-    return line_num if line_num else doc_start
+    return line_num + doc_start - 1 if line_num else doc_start
 
 
 def _workload_meta(doc: Any) -> Tuple[str, Optional[Dict[str, Any]]]:
@@ -659,7 +659,8 @@ def _signed_image_admission(
         if not verify_rules:
             continue  # not an image policy (e.g. a deny-latest validate policy)
         name = (doc.get("metadata") or {}).get("name", "?") if isinstance(doc.get("metadata"), dict) else "?"
-        line = locs.get(("spec", "validationFailureAction"), 0) or doc_start
+        relative = locs.get(("spec", "validationFailureAction"), 0)
+        line = relative + doc_start - 1 if relative else doc_start
         targeted = any(
             isinstance(item, dict) and item.get("imageReferences")
             for verify_rule in verify_rules
