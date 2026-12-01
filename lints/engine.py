@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import os
 import re
 import sys
 from dataclasses import dataclass
@@ -116,6 +117,9 @@ def _parse_inline_map_item(parser, rest, seq_indent, path):
     tail = tail.strip()
 
     def deeper_keys():
+        # Comment (and blank) lines between sibling keys must not end the map:
+        # skip them before peeking, or the remaining deeper keys never parse.
+        parser._skip_empty()
         if parser.i < len(parser.lines) and not parser._is_empty(parser.lines[parser.i]):
             indent = parser._indent(parser.lines[parser.i])
             if indent > seq_indent:
@@ -146,13 +150,38 @@ SECRET_KEY_RE = re.compile(
     r"(?i)(?:^|_)(?:passwo?rds?|passwd|secrets?|tokens?|api[_-]?keys?|"
     r"private[_-]?keys?|credentials?|client[_-]?secrets?)"
 )
-# The allowlist below is the repo's default; a platform pins its own set here
-# (the playbook's registry decision D8: a private registry with tag
-# immutability). Fixtures and doc examples use these prefixes.
-ALLOWED_REGISTRIES: Tuple[str, ...] = (
+DEFAULT_ALLOWLIST: Tuple[str, ...] = (
     "ghcr.io/heimdall/",
     "registry.example.com/",
 )
+ENV_ALLOWLIST = "DEVOPS_ALLOWED_REGISTRIES"
+PLATFORM_ALLOWLIST = Path("lints") / "platform.yaml"
+
+
+def allowed_registries() -> Tuple[str, ...]:
+    """The registry allowlist in force for this scan.
+
+    A platform overrides the engine's default by setting
+    DEVOPS_ALLOWED_REGISTRIES (comma-separated prefixes) or by committing a
+    lints/platform.yaml declaring an allowed_registries list. The finding
+    message names the allowlist that was applied.
+    """
+    env = os.environ.get(ENV_ALLOWLIST)
+    if env:
+        return tuple(prefix.strip() for prefix in env.split(",") if prefix.strip())
+    platform = REPO_ROOT / PLATFORM_ALLOWLIST
+    if platform.is_file():
+        try:
+            value, _ = parse_yaml(platform.read_text(encoding="utf-8"))
+        except Exception:
+            return DEFAULT_ALLOWLIST
+        if isinstance(value, dict):
+            entries = value.get("allowed_registries")
+            if isinstance(entries, list):
+                names = tuple(str(e).strip() for e in entries if str(e).strip())
+                if names:
+                    return names
+    return DEFAULT_ALLOWLIST
 TF_ACTION_RE = re.compile(
     r"(?m)^[^\n]*?\b(Action|Actions|Resource|Resources)\s*=\s*(\[[^\]]*\]|\"[^\"]*\")"
 )
@@ -191,42 +220,41 @@ def _pod_spec(kind: str, doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return pod if isinstance(pod, dict) else None
 
 
-def _containers(pod: Dict[str, Any]) -> List[str]:
-    out: List[str] = []
+def _pod_prefix(kind: str) -> Tuple[str, ...]:
+    """Locs path from the document root to the pod spec."""
+    if kind in ("Pod",):
+        return ("spec",)
+    return ("spec", "template", "spec")
+
+
+def _containers(pod: Dict[str, Any]) -> List[Tuple[str, int]]:
+    out: List[Tuple[str, int]] = []
     for key in ("containers", "initContainers"):
         value = pod.get(key)
         if not isinstance(value, list):
             continue
-        for i, container in enumerate(value):
+        for index, container in enumerate(value):
             if isinstance(container, dict):
-                out.append("%s[%d]" % (key, i))
+                out.append((key, index))
     return out
 
 
-def _lookup(pod: Dict[str, Any], entry: str) -> Optional[Dict[str, Any]]:
-    key, _, index = entry.rpartition("[")
+def _lookup(pod: Dict[str, Any], key: str, index: int) -> Optional[Dict[str, Any]]:
     value = pod.get(key)
     if not isinstance(value, list):
         return None
-    i = int(index.rstrip("]"))
-    container = value[i] if 0 <= i < len(value) else None
+    container = value[index] if 0 <= index < len(value) else None
     return container if isinstance(container, dict) else None
 
 
-def _container_images(doc: Dict[str, Any]) -> List[Tuple[str, str]]:
-    kind = doc.get("kind")
-    pod = _pod_spec(kind, doc)
-    if pod is None:
-        return []
-    out = []
-    for entry in _containers(pod):
-        container = _lookup(pod, entry)
-        image = container.get("image") if container else None
-        if isinstance(image, str):
-            out.append((entry, image))
-        else:
-            out.append((entry, ""))
-    return out
+def _element_line(
+    locs: Dict[Tuple[str, ...], int],
+    doc_start: int,
+    *path: str,
+) -> int:
+    """The parser locs line for an element, falling back to the doc start."""
+    line_num = locs.get(tuple(path), 0)
+    return line_num if line_num else doc_start
 
 
 def _workload_meta(doc: Any) -> Tuple[str, Optional[Dict[str, Any]]]:
@@ -235,42 +263,58 @@ def _workload_meta(doc: Any) -> Tuple[str, Optional[Dict[str, Any]]]:
     return kind, (meta if isinstance(meta, dict) else {})
 
 
-def _images_mutable_tag(rule_id: str, doc: Any, rel: str, findings: List[Finding]) -> None:
+def _images_mutable_tag(rule_id: str, doc, locs, doc_start, rel: str, findings: List[Finding]) -> None:
     """§5.3 No mutable tags: production references digest pins or immutable tags."""
     if not _is_workload(doc):
         return
-    for entry, image in _container_images(doc):
-        line = _container_line(doc, entry)
-        if not image:
-            findings.append(Finding(rule_id, "container %s has no image" % entry, rel, line))
+    kind, _ = _workload_meta(doc)
+    pod = _pod_spec(kind, doc)
+    if pod is None:
+        return
+    prefix = _pod_prefix(kind)
+    for key, index in _containers(pod):
+        container = _lookup(pod, key, index)
+        image = container.get("image") if container else None
+        line = _element_line(locs, doc_start, *(prefix + (key, str(index), "image")))
+        if not isinstance(image, str) or not image:
+            findings.append(Finding(rule_id, "container %s[%d] has no image" % (key, index), rel, line))
             continue
         if "@" in image:
             continue  # digest-pinned
         if ":" not in image:
             findings.append(
-                Finding(rule_id, "container %s image %r is tag-only; pin a digest or immutable tag" % (entry, image), rel, line)
+                Finding(rule_id, "container %s[%d] image %r is tag-only; pin a digest or immutable tag" % (key, index, image), rel, line)
             )
             continue
         if image.rsplit(":", 1)[1] in MUTABLE_TAGS:
             findings.append(
-                Finding(rule_id, "container %s image %r uses the mutable tag latest" % (entry, image), rel, line)
+                Finding(rule_id, "container %s[%d] image %r uses the mutable tag latest" % (key, index, image), rel, line)
             )
 
 
-def _images_registry_allowlist(rule_id: str, doc: Any, rel: str, findings: List[Finding]) -> None:
+def _images_registry_allowlist(rule_id: str, doc, locs, doc_start, rel: str, findings: List[Finding]) -> None:
     """§5.3 Signed images: only images from the approved registries."""
     if not _is_workload(doc):
         return
-    for entry, image in _container_images(doc):
-        if not image:
+    kind, _ = _workload_meta(doc)
+    pod = _pod_spec(kind, doc)
+    if pod is None:
+        return
+    prefix = _pod_prefix(kind)
+    applied = allowed_registries()
+    for key, index in _containers(pod):
+        container = _lookup(pod, key, index)
+        image = container.get("image") if container else None
+        if not isinstance(image, str) or not image:
             continue
-        if not any(image.startswith(prefix) for prefix in ALLOWED_REGISTRIES):
+        if not any(image.startswith(prefix_) for prefix_ in applied):
+            line = _element_line(locs, doc_start, *(prefix + (key, str(index), "image")))
             findings.append(
-                Finding(rule_id, "container %s image %r is not on the approved registry allowlist" % (entry, image), rel, _container_line(doc, entry))
+                Finding(rule_id, "container %s[%d] image %r is not on the approved registry allowlist (%s)" % (key, index, image, ", ".join(applied)), rel, line)
             )
 
 
-def _resources_requests_limits(rule_id: str, doc: Any, rel: str, findings: List[Finding]) -> None:
+def _resources_requests_limits(rule_id: str, doc, locs, doc_start, rel: str, findings: List[Finding]) -> None:
     """§5.3 Resources: requests and limits required on every container."""
     if not _is_workload(doc):
         return
@@ -278,23 +322,25 @@ def _resources_requests_limits(rule_id: str, doc: Any, rel: str, findings: List[
     pod = _pod_spec(kind, doc)
     if pod is None:
         return
-    for entry in _containers(pod):
-        container = _lookup(pod, entry)
+    prefix = _pod_prefix(kind)
+    for key, index in _containers(pod):
+        container = _lookup(pod, key, index)
         resources = container.get("resources") if container else None
+        base = prefix + (key, str(index), "resources")
         if not isinstance(resources, dict):
-            findings.append(Finding(rule_id, "container %s declares no resources" % entry, rel, _container_line(doc, entry)))
+            findings.append(Finding(rule_id, "container %s[%d] declares no resources" % (key, index), rel, _element_line(locs, doc_start, *base)))
             continue
         for side in ("requests", "limits"):
             block = resources.get(side)
             if not isinstance(block, dict):
-                findings.append(Finding(rule_id, "container %s is missing resources.%s" % (entry, side), rel, _container_line(doc, entry)))
+                findings.append(Finding(rule_id, "container %s[%d] is missing resources.%s" % (key, index, side), rel, _element_line(locs, doc_start, *(base + (side,)))))
                 continue
-            for key in ("cpu", "memory"):
-                if key not in block:
-                    findings.append(Finding(rule_id, "container %s is missing resources.%s.%s" % (entry, side, key), rel, _container_line(doc, entry)))
+            for bound in ("cpu", "memory"):
+                if bound not in block:
+                    findings.append(Finding(rule_id, "container %s[%d] is missing resources.%s.%s" % (key, index, side, bound), rel, _element_line(locs, doc_start, *base)))
 
 
-def _pod_security_restricted(rule_id: str, doc: Any, rel: str, findings: List[Finding]) -> None:
+def _pod_security_restricted(rule_id: str, doc, locs, doc_start, rel: str, findings: List[Finding]) -> None:
     """§5.3 Pod Security restricted: non-root, no escalation, read-only root FS."""
     if not _is_workload(doc):
         return
@@ -302,24 +348,30 @@ def _pod_security_restricted(rule_id: str, doc: Any, rel: str, findings: List[Fi
     pod = _pod_spec(kind, doc)
     if pod is None:
         return
+    prefix = _pod_prefix(kind)
     security = pod.get("securityContext")
     if not isinstance(security, dict):
-        findings.append(Finding(rule_id, "pod declares no securityContext", rel, doc_line_for_doc(doc) or 1))
+        findings.append(Finding(rule_id, "pod declares no securityContext", rel, _element_line(locs, doc_start, *(prefix + ("securityContext",)))))
     elif security.get("runAsNonRoot") is not True:
-        findings.append(Finding(rule_id, "pod securityContext.runAsNonRoot is not true", rel, doc_line_for_doc(doc) or 1))
-    for entry in _containers(pod):
-        container = _lookup(pod, entry)
+        findings.append(Finding(rule_id, "pod securityContext.runAsNonRoot is not true", rel, _element_line(locs, doc_start, *(prefix + ("securityContext", "runAsNonRoot")))))
+    for key, index in _containers(pod):
+        container = _lookup(pod, key, index)
         ctx = container.get("securityContext") if container else None
-        if not isinstance(ctx, dict):
-            findings.append(Finding(rule_id, "container %s declares no securityContext" % entry, rel, _container_line(doc, entry)))
-            continue
-        if ctx.get("allowPrivilegeEscalation") is not False:
-            findings.append(Finding(rule_id, "container %s does not set allowPrivilegeEscalation: false" % entry, rel, _container_line(doc, entry)))
-        if ctx.get("readOnlyRootFilesystem") is not True:
-            findings.append(Finding(rule_id, "container %s does not set readOnlyRootFilesystem: true" % entry, rel, _container_line(doc, entry)))
+        for field, expect in (
+            ("allowPrivilegeEscalation", False),
+            ("readOnlyRootFilesystem", True),
+        ):
+            line = _element_line(locs, doc_start, *(prefix + (key, str(index), "securityContext", field)))
+            if not isinstance(ctx, dict):
+                findings.append(Finding(rule_id, "container %s[%d] declares no securityContext" % (key, index), rel, line))
+            elif ctx.get(field) is not expect:
+                verb = "does not set %s: %s" % (field, str(expect).lower() if expect is True else "false")
+                findings.append(
+                    Finding(rule_id, "container %s[%d] %s" % (key, index, verb), rel, line)
+                )
 
 
-def _host_isolation(rule_id: str, doc: Any, rel: str, findings: List[Finding]) -> None:
+def _host_isolation(rule_id: str, doc, locs, doc_start, rel: str, findings: List[Finding]) -> None:
     """§5.3 Host access: deny hostNetwork/hostPID/hostPath/privileged."""
     if not _is_workload(doc):
         return
@@ -327,69 +379,73 @@ def _host_isolation(rule_id: str, doc: Any, rel: str, findings: List[Finding]) -
     pod = _pod_spec(kind, doc)
     if pod is None:
         return
+    prefix = _pod_prefix(kind)
     security = pod.get("securityContext") if isinstance(pod.get("securityContext"), dict) else {}
-    for key in ("hostNetwork", "hostPID", "hostIPC"):
-        if security.get(key) is True or pod.get(key) is True:
-            findings.append(Finding(rule_id, "%s is true; host namespaces are denied" % key, rel, doc_line_for_doc(doc) or 1))
-    for entry in _containers(pod):
-        container = _lookup(pod, entry)
+    for field in ("hostNetwork", "hostPID", "hostIPC"):
+        if security.get(field) is True or pod.get(field) is True:
+            findings.append(Finding(rule_id, "%s is true; host namespaces are denied" % field, rel, _element_line(locs, doc_start, *(prefix + (field,)))))
+    for key, index in _containers(pod):
+        container = _lookup(pod, key, index)
         ctx = container.get("securityContext") if container else None
         if isinstance(ctx, dict) and ctx.get("privileged") is True:
-            findings.append(Finding(rule_id, "container %s is privileged" % entry, rel, _container_line(doc, entry)))
+            line = _element_line(locs, doc_start, *(prefix + (key, str(index), "securityContext", "privileged")))
+            findings.append(Finding(rule_id, "container %s[%d] is privileged" % (key, index), rel, line))
     volumes = pod.get("volumes")
     if isinstance(volumes, list):
-        for i, volume in enumerate(volumes, 0):
+        for index, volume in enumerate(volumes):
             if isinstance(volume, dict) and "hostPath" in volume:
-                findings.append(Finding(rule_id, "volume %s uses hostPath" % str(volume.get("name", i)), rel, doc_line_for_doc(doc) or 1))
+                line = _element_line(locs, doc_start, *(prefix + ("volumes", str(index), "hostPath")))
+                findings.append(Finding(rule_id, "volume %s uses hostPath" % str(volume.get("name", index)), rel, line))
+
+
+def _no_inline_secrets(rule_id: str, doc, locs, doc_start, rel: str, findings: List[Finding]) -> None:
+    """§3.3 No secrets in Git: no stringData and no literal secret env values."""
+    if not isinstance(doc, dict):
+        return
+    kind, meta = _workload_meta(doc)
+    if kind == "Secret":
+        string_data = doc.get("stringData")
+        if isinstance(string_data, dict) and string_data:
+            findings.append(
+                Finding(rule_id, "Secret %r carries inline plaintext stringData; sync from the secret manager" % meta.get("name", "?"), rel, _element_line(locs, doc_start, "stringData"))
+            )
+    if not _is_workload(doc):
+        return
+    kind, _ = _workload_meta(doc)
+    pod = _pod_spec(kind, doc)
+    if pod is None:
+        return
+    prefix = _pod_prefix(kind)
+    for key, index in _containers(pod):
+        container = _lookup(pod, key, index)
+        env = container.get("env") if container else None
+        if not isinstance(env, list):
+            continue
+        for env_index, entry in enumerate(env):
+            if not isinstance(entry, dict):
+                continue
+            name = str(entry.get("name", ""))
+            value = entry.get("value")
+            has_value_from = isinstance(entry.get("valueFrom"), dict)
+            if not name or has_value_from:
+                continue
+            line = _element_line(locs, doc_start, *(prefix + (key, str(index), "env", str(env_index), "value")))
+            if isinstance(value, str) and value and SECRET_KEY_RE.search(name):
+                findings.append(Finding(rule_id, "container %s[%d] env %s holds an inline secret; use valueFrom secretKeyRef" % (key, index, name), rel, line))
 
 
 def _is_workload(doc: Any) -> bool:
     return isinstance(doc, dict) and doc.get("kind") in WORKLOAD_KINDS
 
 
-def _no_inline_secrets(rule_id: str, doc: Any, rel: str, findings: List[Finding]) -> None:
-    """§3.3 No secrets in Git: no stringData and no literal secret env values."""
-    if not isinstance(doc, dict):
-        return
-    kind, meta = _workload_meta(doc)
-    line = doc_line_for_doc(doc) or 1
-    if kind == "Secret":
-        string_data = doc.get("stringData")
-        if isinstance(string_data, dict) and string_data:
-            findings.append(Finding(rule_id, "Secret %r carries inline plaintext stringData; sync from the secret manager" % meta.get("name", "?"), rel, line))
-    if not _is_workload(doc):
-        return
-    pod = _pod_spec(kind, doc)
-    if pod is None:
-        return
-    for entry in _containers(pod):
-        container = _lookup(pod, entry)
-        env = container.get("env") if container else None
-        if not isinstance(env, list):
-            continue
-        for entry_env in env:
-            if not isinstance(entry_env, dict):
-                continue
-            name = str(entry_env.get("name", ""))
-            value = entry_env.get("value")
-            has_value_from = isinstance(entry_env.get("valueFrom"), dict)
-            if not name or has_value_from:
-                continue
-            if isinstance(value, str) and value and SECRET_KEY_RE.search(name):
-                findings.append(Finding(rule_id, "container %s env %s holds an inline secret; use valueFrom secretKeyRef" % (entry, name), rel, _container_line(doc, entry)))
-
-
-def _container_line(doc: Dict[str, Any], entry: str) -> int:
-    line = doc_line_for_doc(doc)
-    return line or 1
-
-
-def doc_line_for_doc(doc: Any) -> int:
-    if isinstance(doc, dict):
-        line = doc.get("__line__")
-        if isinstance(line, int):
-            return line
-    return 0
+DOCUMENT_CHECKS: List[Tuple[str, Callable[[str, Any, Any, int, str, List[Finding]], None]]] = [
+    ("images-mutable-tag", _images_mutable_tag),
+    ("images-registry-allowlist", _images_registry_allowlist),
+    ("resources-requests-limits", _resources_requests_limits),
+    ("pod-security-restricted", _pod_security_restricted),
+    ("host-access-denied", _host_isolation),
+    ("no-inline-secrets", _no_inline_secrets),
+]
 
 
 def _iter_yaml_docs(text: str) -> Iterator[Tuple[int, str]]:
@@ -410,6 +466,46 @@ def _iter_yaml_docs(text: str) -> Iterator[Tuple[int, str]]:
         body.append(line)
     if start is not None:
         yield start, "\n".join(body)
+
+
+def _tf_block(text: str, header_match: "reMatch") -> str:
+    """The balanced-brace body of a `header { ... }` block."""
+    open_brace = text.index("{", header_match.end() - 1)
+    depth = 0
+    cursor = open_brace
+    while cursor < len(text):
+        if text[cursor] == "{":
+            depth += 1
+        elif text[cursor] == "}":
+            depth -= 1
+            if depth == 0:
+                break
+        cursor += 1
+    return text[open_brace : cursor + 1] if depth == 0 else ""
+
+
+REQUIRED_PROVIDERS_RE = re.compile(r"(?m)^\s*required_providers\s*\{")
+
+
+def _has_pinned_version(segment: str) -> bool:
+    return re.search(r"(?m)^\s*version\s*=", segment) is not None
+
+
+def _required_providers_body(text: str) -> str:
+    match = REQUIRED_PROVIDERS_RE.search(text)
+    if not match:
+        return ""
+    return _tf_block(text, match)
+
+
+def _required_providers_entry(body: str, provider: str) -> str:
+    """The required_providers entry for one provider local name."""
+    match = re.search(
+        r"(?m)^[ \t]*%s\s*=\s*\{" % re.escape(provider), body
+    )
+    if match:
+        return _tf_block(body, match)
+    return ""
 
 
 def scan_tf(text: str, rel: str) -> List[Finding]:
@@ -440,23 +536,19 @@ def scan_tf(text: str, rel: str) -> List[Finding]:
     if PROVIDER_RE.search(text):
         if not REQUIRED_VERSION_RE.search(text):
             findings.append(Finding("iac-pinned", "the terraform block declares no pinned required_version", rel, 1))
+        required_body = _required_providers_body(text)
         for match in PROVIDER_RE.finditer(text):
-            depth = 0
-            block_start = text.index("{", match.start())
-            cursor = block_start
-            while cursor < len(text):
-                if text[cursor] == "{":
-                    depth += 1
-                elif text[cursor] == "}":
-                    depth -= 1
-                    if depth == 0:
-                        break
-                cursor += 1
-            block = text[block_start : cursor + 1] if depth == 0 else ""
-            bare = re.sub(r"#.*", "", block)
-            if "version" not in bare:
-                line = text[: match.start()].count("\n") + 1
-                findings.append(Finding("iac-pinned", "provider %r has no pinned version; providers and modules are versioned" % match.group(1), rel, line))
+            provider = match.group(1)
+            block = _tf_block(text, match)
+            line = text[: match.start()].count("\n") + 1
+            if _has_pinned_version(block):
+                continue
+            entry = _required_providers_entry(required_body, provider)
+            if entry and _has_pinned_version(entry):
+                continue
+            findings.append(
+                Finding("iac-pinned", "provider %r has no pinned version; pin it in the provider block or in required_providers" % provider, rel, line)
+            )
     return findings
 
 
@@ -468,51 +560,57 @@ def _tf_policy_values(rhs: str) -> List[str]:
     return re.findall(r'"([^"\n]*)"', inner)
 
 
-def scan_text(text: str, rel: str) -> List[Finding]:
-    """Scan one fixture or example file (YAML multi-doc or Terraform text)."""
-    findings: List[Finding] = []
-    docs: List[Tuple[int, Any, Dict[Tuple[str, ...], int]]] = []
+def _parse_yaml_doc(text: str) -> Tuple[Any, Dict[Tuple[str, ...], int]]:
+    return parse_yaml(text)
+
+
+def _yaml_docs(text: str, rel: str) -> Tuple[List[Tuple[str, int, Any, Dict[Tuple[str, ...], int]]], List[Finding]]:
+    """Parse one file's YAML documents into (rel, start, value, locs) rows."""
+    docs: List[Tuple[str, int, Any, Dict[Tuple[str, ...], int]]] = []
+    parse_errors: List[Finding] = []
     for doc_start, body in _iter_yaml_docs(text):
         if not body.strip():
             continue
         try:
-            value, locs = parse_yaml(body)
+            value, locs = _parse_yaml_doc(body)
         except Exception as exc:
-            findings.append(Finding("yaml-parse", "YAML: %s" % (getattr(exc, "message", str(exc))), rel, doc_start))
+            parse_errors.append(
+                Finding("yaml-parse", "YAML: %s" % (getattr(exc, "message", str(exc))), rel, doc_start)
+            )
             continue
-        docs.append((doc_start, _attach_line(value, doc_start), locs))
-    for doc_start, doc, _ in docs:
+        docs.append((rel, doc_start, value, locs))
+    return docs, parse_errors
+
+
+def _check_docs(
+    docs: Sequence[Tuple[str, int, Any, Dict[Tuple[str, ...], int]]],
+) -> List[Finding]:
+    findings: List[Finding] = []
+    for rel, doc_start, doc, locs in docs:
         for rule_id, check in DOCUMENT_CHECKS:
-            check(rule_id, doc, rel, findings)
-    findings.extend(_default_deny_networkpolicy(docs, rel))
-    findings.extend(_signed_image_admission(docs, rel))
+            check(rule_id, doc, locs, doc_start, rel, findings)
     return findings
 
 
-def _attach_line(value: Any, line: int) -> Any:
-    if isinstance(value, dict):
-        try:
-            return {"__line__": line, **value}
-        except TypeError:
-            return value
-    return value
+def _default_deny_networkpolicy(
+    docs: Sequence[Tuple[str, int, Any, Dict[Tuple[str, ...], int]]],
+) -> List[Finding]:
+    """§5.3 Network: a default-deny NetworkPolicy per namespace with workloads.
 
-
-def _default_deny_networkpolicy(docs: Sequence[Tuple[int, Any, Dict[Tuple[str, ...], int]]], rel: str) -> List[Finding]:
-    """§5.3 Network: a default-deny NetworkPolicy is generated per namespace."""
+    Evaluated across the whole scanned tree, so a namespace's workloads in
+    one file satisfy the rule with the policy in another.
+    """
     rule_id = "networkpolicy-default-deny"
-    namespaces: Dict[str, int] = {}
+    namespaces: Dict[Tuple[str, str], int] = {}
     denied: set = set()
-    for doc_start, doc, _ in docs:
+    for rel, doc_start, doc, _ in docs:
         if not isinstance(doc, dict):
             continue
         kind, meta = _workload_meta(doc)
         namespace = str(meta.get("namespace", "default"))
-        if kind in WORKLOAD_KINDS and kind != "Pod":
-            namespaces.setdefault(namespace, doc_start)
-        elif kind == "Pod":
-            namespaces.setdefault(namespace, doc_start)
-        if kind == "NetworkPolicy":
+        if kind in WORKLOAD_KINDS:
+            namespaces.setdefault((rel, namespace), doc_start)
+        elif kind == "NetworkPolicy":
             spec = doc.get("spec") if isinstance(doc.get("spec"), dict) else doc
             policy_types = spec.get("policyTypes") if isinstance(spec.get("policyTypes"), list) else []
             selector = spec.get("podSelector")
@@ -521,19 +619,34 @@ def _default_deny_networkpolicy(docs: Sequence[Tuple[int, Any, Dict[Tuple[str, .
             if empty_selector and "Ingress" in policy_types and "Egress" in policy_types:
                 denied.add(namespace)
     findings: List[Finding] = []
-    for namespace, line in sorted(namespaces.items()):
+    for (rel, namespace), line in sorted(namespaces.items(), key=lambda item: (item[0][0], item[1])):
         if namespace not in denied:
-            findings.append(Finding(rule_id, "namespace %r has workloads but no default-deny NetworkPolicy" % namespace, rel, line))
+            findings.append(
+                Finding(rule_id, "namespace %r has workloads but no default-deny NetworkPolicy in the scanned tree" % namespace, rel, line)
+            )
     return findings
 
 
-def _signed_image_admission(docs: Sequence[Tuple[int, Any, Dict[Tuple[str, ...], int]]], rel: str) -> List[Finding]:
-    """§5.3 Signed images: enforcement (not audit) that verifies signatures."""
+def _signed_image_admission(
+    docs: Sequence[Tuple[str, int, Any, Dict[Tuple[str, ...], int]]],
+) -> List[Finding]:
+    """§5.3 Signed images: enforcement (not audit) that verifies signatures.
+
+    Per policy: only policies that declare verifyImages are judged, and a
+    verifyImages rule must target images (carry imageReferences); a policy
+    that does not target images at all, such as a deny-latest ClusterPolicy,
+    stays silent. At tree level: any workload in the scan requires at least
+    one enforcing, image-targeting signed-image policy somewhere in the tree.
+    """
     rule_id = "images-signed-admission"
     findings: List[Finding] = []
-    for doc_start, doc, _ in docs:
+    enforcing = False
+    workload_line: Optional[Tuple[str, int]] = None
+    for rel, doc_start, doc, locs in docs:
         if not isinstance(doc, dict):
             continue
+        if _is_workload(doc) and workload_line is None:
+            workload_line = (rel, doc_start)
         spec = doc.get("spec")
         api = str(doc.get("apiVersion") or "")
         is_policy = isinstance(spec, dict) and (
@@ -541,26 +654,45 @@ def _signed_image_admission(docs: Sequence[Tuple[int, Any, Dict[Tuple[str, ...],
         )
         if not is_policy:
             continue
+        rules = spec.get("rules") or []
+        verify_rules = [r for r in rules if isinstance(r, dict) and r.get("verifyImages")]
+        if not verify_rules:
+            continue  # not an image policy (e.g. a deny-latest validate policy)
         name = (doc.get("metadata") or {}).get("name", "?") if isinstance(doc.get("metadata"), dict) else "?"
+        line = locs.get(("spec", "validationFailureAction"), 0) or doc_start
+        targeted = any(
+            isinstance(item, dict) and item.get("imageReferences")
+            for verify_rule in verify_rules
+            for item in (verify_rule.get("verifyImages") or [])
+            if isinstance(verify_rule.get("verifyImages"), list)
+        )
+        if not targeted:
+            findings.append(
+                Finding(rule_id, "admission policy %r verifyImages does not target images (no imageReferences)" % name, rel, line)
+            )
+            continue
         action = spec.get("validationFailureAction")
         if action != "Enforce":
-            findings.append(Finding(rule_id, "admission policy %r has validationFailureAction %r; enforcement is the requirement" % (name, action), rel, doc_start))
+            findings.append(
+                Finding(rule_id, "admission policy %r has validationFailureAction %r; enforcement is the requirement" % (name, action), rel, line)
+            )
             continue
-        rules = spec.get("rules") or []
-        verifies = any(isinstance(r, dict) and r.get("verifyImages") for r in rules if isinstance(r, dict))
-        if not verifies:
-            findings.append(Finding(rule_id, "admission policy %r does not verify image signatures" % name, rel, doc_start))
+        enforcing = True
+    if workload_line is not None and not enforcing:
+        findings.append(
+            Finding(rule_id, "no enforcing signed-image admission policy in the scanned tree", workload_line[0], workload_line[1])
+        )
     return findings
 
 
-DOCUMENT_CHECKS: List[Tuple[str, Callable[[str, Any, str, List[Finding]], None]]] = [
-    ("images-mutable-tag", _images_mutable_tag),
-    ("images-registry-allowlist", _images_registry_allowlist),
-    ("resources-requests-limits", _resources_requests_limits),
-    ("pod-security-restricted", _pod_security_restricted),
-    ("host-access-denied", _host_isolation),
-    ("no-inline-secrets", _no_inline_secrets),
-]
+def scan_text(text: str, rel: str) -> List[Finding]:
+    """Scan YAML text (one fixture file or one example block)."""
+    docs, findings = _yaml_docs(text, rel)
+    findings.extend(_check_docs(docs))
+    findings.extend(_default_deny_networkpolicy(docs))
+    findings.extend(_signed_image_admission(docs))
+    return findings
+
 
 RULES = [
     Rule(
@@ -625,18 +757,49 @@ def _fixture_rel(label: str, path: Path) -> str:
         return "%s/%s" % (label, path.name)
 
 
+# Only these file types carry policy surface; everything else (.md, .sh,
+# .json, .txt, generated state, editor noise) is ignored in directory scans.
+YAML_SUFFIXES = (".yaml", ".yml")
+TF_SUFFIXES = (".tf", ".hcl")
+GENERATED_IGNORES = (".terraform.lock.hcl",)
+
+
+def _policy_file(path: Path) -> bool:
+    name = path.name
+    if any(name.endswith(suffix) for suffix in GENERATED_IGNORES):
+        return False
+    return path.suffix in YAML_SUFFIXES or path.suffix in TF_SUFFIXES
+
+
+def scan_paths(paths: Sequence[Path], rel_label: str = "scan") -> List[Finding]:
+    """Scan one tree: per-document rules, then tree-scoped rules across every
+    parsed YAML doc and Terraform findings per file."""
+    docs: List[Tuple[str, int, Any, Dict[Tuple[str, ...], int]]] = []
+    findings: List[Finding] = []
+    for path in sorted(paths):
+        if not path.is_file():
+            continue
+        rel = _fixture_rel(rel_label, path)
+        text = path.read_text(encoding="utf-8")
+        if path.suffix in TF_SUFFIXES:
+            findings.extend(scan_tf(text, rel))
+            continue
+        file_docs, parse_errors = _yaml_docs(text, rel)
+        docs.extend(file_docs)
+        findings.extend(parse_errors)
+    findings.extend(_check_docs(docs))
+    findings.extend(_default_deny_networkpolicy(docs))
+    findings.extend(_signed_image_admission(docs))
+    return findings
+
+
 def scan_path(path: Path, rel_label: str = "scan") -> List[Finding]:
+    """Scan a file or directory. Directories only read policy files."""
     if path.is_dir():
-        findings: List[Finding] = []
-        for child in sorted(path.rglob("*")):
-            if child.is_file():
-                findings.extend(scan_path(child, rel_label))
-        return findings
-    rel = _fixture_rel(rel_label, path)
-    text = path.read_text(encoding="utf-8")
-    if path.suffix in (".tf", ".hcl"):
-        return scan_tf(text, rel)
-    return scan_text(text, rel)
+        return scan_paths([p for p in sorted(path.rglob("*")) if _policy_file(p)], rel_label)
+    if not _policy_file(path):
+        return []
+    return scan_paths([path], rel_label)
 
 
 def selftest(fixtures_root: Path) -> Tuple[List[str], List[str]]:

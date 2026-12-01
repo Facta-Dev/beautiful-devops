@@ -167,7 +167,7 @@ spec:
         problems, _, _ = ce.check_repo(self.root)
         mutable = [p for p in problems if "[images-mutable-tag]" in p.message]
         self.assertEqual(len(mutable), 1)
-        self.assertEqual((mutable[0].path, mutable[0].line), ("README.md", 4))
+        self.assertEqual((mutable[0].path, mutable[0].line), ("README.md", 13))
 
     def test_invalid_yaml_reports_a_parse_error(self):
         write(self.root / "README.md", "# Demo\n\n```yaml\na: b\n c: d\n```\n")

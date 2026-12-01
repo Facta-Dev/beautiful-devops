@@ -97,8 +97,11 @@ Tiering (§9.1):
 
 - Backups for Postgres (PITR), object storage (versioning + replication),
   cluster state (Velero / GitOps) and secrets metadata; **restore
-  procedures scripted and reheursed quarterly in an isolated account, with
-  recorded evidence** (§9.2).
+  procedures scripted and rehearsed quarterly in an isolated account** with
+  recorded evidence (§9.2). The checklist may mark a backup "tested with a
+  restore drill" only when a drill actually ran and its evidence file
+  exists (date, measured RTO, artifacts, stored per §9.2); a scheduled
+  drill or a scripted procedure on its own is not evidence.
 - Game days / chaos: node/AZ failure, Redis loss (must not corrupt),
   provider outage (429/5xx), DB failover, certificate expiry, region
   impairment for tier-1.

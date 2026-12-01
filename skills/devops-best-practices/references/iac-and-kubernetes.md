@@ -105,7 +105,8 @@ security remediation with an owner and a deadline (§5.5).
 | Policy | Rule |
 |---|---|
 | Pod Security | namespaces enforce `restricted`: non-root, no privilege escalation, drop all capabilities, seccomp `RuntimeDefault`, read-only root FS where possible |
-| Signed images | only images from the approved registry, signature + provenance verified against the CI identity (`DEVOPS` §5.3), by digest |
+| Signed images | only images from the approved registry, signature + provenance verified against the CI identity (`DEVOPS` §5.3), by digest; keyless attestors carry `rekor.url`; `match` kind equals what `imageReferences` receives (a Pod — the level where admission sees `spec.containers`, not a Deployment's `spec.template.spec`) |
+| Enforcement evidence | a Kyverno apply (or server-side dry-run) against one passing manifest and one deliberately violating manifest, both outcomes recorded, before the policy may be called enforcing |
 | No mutable tags | deny `latest` and tag-only references in production |
 | Resources | requests and limits required; LimitRange/ResourceQuota per namespace |
 | Network | default-deny NetworkPolicy generated per namespace; explicit allows reviewed |

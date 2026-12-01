@@ -6,7 +6,43 @@ All notable changes to this project are listed here. Versions follow
 
 ## [Unreleased]
 
-- Nothing yet.
+### Fixed
+
+- **Engine: element-anchored findings.** The engine's parser locs map now
+  anchors violations at the offending element (the `image:`,
+  `privileged:`, `stringData:`, `hostPath:`, or env `value:` line) instead
+  of the document start; regression tests assert the image line.
+- **Engine: tree-level evaluation.** Directory scans now evaluate
+  `networkpolicy-default-deny` (a namespace's workloads and its policy may
+  live in different files) and `images-signed-admission` across the whole
+  scanned tree; a workload tree with no enforcing signed-image policy
+  reports an absence finding, and policies without `verifyImages` (a
+  deny-latest ClusterPolicy) are no longer flagged for missing
+  verification. A `verifyImages` rule that carries no `imageReferences` is
+  flagged for not targeting images.
+- **Engine: scan surface.** Directory scans read only `.yaml`/`.yml` and
+  `.tf`/`.hcl` files; markdown, shell, JSON, and generated artifacts such
+  as `.terraform.lock.hcl` are ignored. `.tf`-shaped text quoted in review
+  notes no longer produces findings.
+- **Engine: YAML subset parser.** Comment lines between mapping keys inside
+  a sequence item no longer break parsing; a fixture with comments between
+  keys was added to the passing fixtures.
+- **Engine: required_providers.** A pinned `required_providers` version
+  constraint satisfies `iac-pinned`; the OpenTofu-deprecated in-provider
+  `version` attribute is no longer required when it exists there.
+- **Engine: allowlist override.** The registry allowlist can be overridden
+  per platform by `lints/platform.yaml` or the `DEVOPS_ALLOWED_REGISTRIES`
+  environment variable; the finding names the allowlist applied.
+- **Skills: evidence wording.** The admission set requires a Kyverno apply
+  (`rekor.url` on keyless attestors, `match` kind matched to the pattern
+  path) before claiming enforcement, and a backup may be called "tested
+  with a restore drill" only when the drill ran and its evidence file
+  exists. The port skill requires pin provenance (registry source and
+  resolution date), a hand-built legacy manifest as source-side admission
+  proof, real legacy output for the parity gate, and states that a drill
+  that cannot run is not evidence. The review skill names
+  `examples/review-infra.md` the canonical report shape and documents the
+  element-anchored engine lines.
 
 ## [0.1.0] - 2026-12-01
 

@@ -58,7 +58,11 @@ a `PORTING.md`, not a half-migrated platform.
 - **Conventions carry over** (§4.3): naming `<org>-<env>-<region>-<service>`,
   mandatory tags, data-class tags driving policy.
 - **Pin immediately**: `required_version`, provider versions (engine rule
-  `iac-pinned`), module versions. Unpinned ports are rejected.
+  `iac-pinned`), module versions. Unpinned ports are rejected. Every pin
+  records its **registry source and the resolution date** (which registry
+  the version was read from, and when — e.g. `hashicorp/aws >= 5.60.0,
+  resolved 2026-11-28 from registry.opentofu.org`), so a later audit can
+  re-verify the pin against the same source the day it was made.
 - **State goes remote on arrival** (§4.2): encrypted, locked, per root,
   pipeline access.
 
@@ -75,6 +79,12 @@ a `PORTING.md`, not a half-migrated platform.
   an anti-pattern (§13). Non-compliant workloads get fixed to pass, with the
   engine (`lints/engine.py`) proving each rule fires on the old manifests
   and stays silent on the ported ones.
+- **Prove the source side by hand.** The engine cannot read Compose files,
+  console state, or laptop `kubectl` output: build one legacy manifest by
+  hand from the source state and run `kyverno apply` (or a server-side
+  dry-run) against it under the new policies — one passing, one violating.
+  That manual run is the source-side admission proof; state in PORTING.md
+  that it was hand-built and which source resource it mirrors.
 - **Gateway API for ingress** (§5.5, D4); anything running Ingress NGINX
   converts with `ingress2gateway` during the port (verify each cluster's
   version and controller support at adoption).
@@ -113,6 +123,15 @@ a `PORTING.md`, not a half-migrated platform.
   the platform's own tooling (`tofu plan`, `terraform plan`, Conftest, Kyverno
   tests). The plan output — resources added, replaced, destroyed — is the
   PR artifact; a reviewed plan is itself evidence (§4.2).
+- The parity gate compares ported behavior against **real legacy output** —
+  measured latencies, actual backup timings, a captured restore timing —
+  never against a hand-written simulation of it. A number someone typed to
+  stand in for the old platform's behavior proves nothing.
+- A drill that cannot run is **not evidence**: if the restore drill cannot
+  execute in the new platform yet, the backup checklist stays unmarked in
+  PORTING.md with the reason, the owner, and a date, instead of a claim
+  that will not survive a review. The same holds for the source side: no
+  drill, no "tested backup" claim in the source state either.
 - Record RTO/RPO measured in the port drill against the tier targets (§9.1).
 
 ## 7. PORTING.md
@@ -136,8 +155,12 @@ Every port ships one:
 
 ## Verification
 - engine run: N rules fired on source, 0 on ported manifests
-- restore drill in the new platform, measured RTO/RPO
-- drift detection scheduled and first report clean
+- source-side admission proof: kyverno apply against the hand-built legacy
+  manifest (one passing, one violating), named with the source resource it mirrors
+- restore drill in the new platform, measured RTO/RPO — or, if it could not
+  run, the unmarked claim with reason, owner, and date
+- parity gate: compared against real legacy output (captured, not simulated)
+- pin provenance: registry sources and resolution dates for toolchain, providers, modules
 
 ## Known gaps
 - anything not yet under the contract, with an owner and a deadline

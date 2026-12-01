@@ -110,6 +110,19 @@ the gate that proves each rule actually fires.
 | `no-inline-secrets` | `stringData` and literal secret env values | `valueFrom` references | §3.3 |
 | `images-signed-admission` | admission left in Audit or without `verifyImages` | Enforce + `verifyImages` | §5.3 |
 
+The engine's findings carry element-anchored line numbers (the `image:`,
+`privileged:`, `stringData:`, or `hostPath:` line) and its tree-level rules
+(default-deny per namespace, a signed-image admission policy per platform)
+evaluate across every file of a directory scan: workloads in one file and
+the policy in another satisfy the rule. Directory scans read only policy
+files — `.yaml`/`.yml` and `.tf`/`.hcl`; markdown, shell scripts, JSON, and
+generated state such as `.terraform.lock.hcl` are ignored. The registry
+allowlist is platform-owned, not hardcoded: override it by committing a
+`lints/platform.yaml` that declares an `allowed_registries` list, or by
+exporting `DEVOPS_ALLOWED_REGISTRIES` (comma-separated prefixes) in the
+pipeline; the finding names whichever allowlist was applied. Terraform
+providers may be pinned in the provider block or in `required_providers`.
+
 Prove them from the repo root:
 
 ```bash

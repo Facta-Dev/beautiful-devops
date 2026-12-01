@@ -141,13 +141,19 @@ When asked for "production-ready", hold the platform to the T1 list.
 | Policy | Rule |
 |---|---|
 | Pod Security | namespaces enforce `restricted`: non-root, no privilege escalation, drop all capabilities, seccomp `RuntimeDefault`, read-only root FS where possible |
-| Signed images | only images from the approved registry, signature and provenance verified against the CI identity, by digest |
+| Signed images | only images from the approved registry, signature and provenance verified against the CI identity, by digest; keyless attestors carry `rekor.url`; the policy's `match` kind matches what `imageReferences` receives (verify against a Pod, which carries the same `spec.containers`, not a Deployment's `spec.template.spec`) |
 | No mutable tags | deny `latest` and tag-only references in production |
 | Resources | requests and limits required; LimitRange/ResourceQuota per namespace |
 | Network | default-deny NetworkPolicy per namespace; explicit allows reviewed |
 | Service accounts | one per workload; automount token disabled unless needed |
 | Host access | deny `hostNetwork`, `hostPID`, `hostPath`, privileged, unsafe sysctls |
 | Probes and shutdown | readiness/liveness/startup probes and `terminationGracePeriodSeconds` required for services |
+
+Enforcement is a **verified property, not a declared one**: before claiming a
+signed-image policy enforces, run a Kyverno apply dry-run (or `kubectl apply
+--dry-run=server`) against one manifest that passes and one that deliberately
+violates it, and record both outcomes. The pass that rejects the violating
+manifest is the evidence; a policy that has only been written has no mode.
 
 - **Namespaces** (§5.4): one per deployable per environment, ResourceQuotas
   and NetworkPolicies per namespace; preview environments get ephemeral
@@ -189,7 +195,10 @@ When asked for "production-ready", hold the platform to the T1 list.
 - DR tiers (§9.1): tier-1 RPO ≤ 5 min / RTO ≤ 1 h; tier-2 ≤ 1 h / ≤ 4 h;
   tier-3 ≤ 24 h / ≤ 24 h — starting points to calibrate.
 - Backups (§9.2) are scripted and rehearsed quarterly in an isolated account
-  with recorded evidence. Run game days for node/AZ failure, Redis loss,
+  with recorded evidence. "Tested backup" is an evidence claim: it may only
+  be written when a drill actually ran and its evidence file exists (date,
+  measured RTO, artifacts) — a scheduled drill is not evidence, and a backup
+  that has not been restored in a drill does not exist. Run game days for node/AZ failure, Redis loss,
   provider outage, DB failover, certificate expiry. DR runbooks are versioned
   in `infra/docs/dr` (skeleton in Appendix E of the playbook).
 - Circuit breakers and degraded modes are tested, not just configured.
@@ -233,7 +242,9 @@ restricted set, signed images, no `latest`, and resources; default-deny
 NetworkPolicy exists; data stores have backups, encryption, private
 endpoints, per-slice roles; dashboards, SLOs, alerts, on-call routing and
 runbooks are provisioned as code; budgets, tags and TTLs are configured; the
-DR tier is assigned and the first restore drill is scheduled. The quarterly
+DR tier is assigned; the first restore drill is scheduled, and a
+"tested backup" claim in the checklist means a drill ran and its evidence
+file is stored. The quarterly
 checklist (§14.2) and platform acceptance checklist (§14.3) live in
 [`review-checklist.md`](references/review-checklist.md); run
 [`devops-review`](../devops-review/SKILL.md) against them.
@@ -284,8 +295,33 @@ metadata:
 spec:
   podSelector: {}
   policyTypes: [Ingress, Egress]
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-signed-images
+spec:
+  validationFailureAction: Enforce
+  rules:
+    - name: verify-cosign-keyless
+      match: { any: [{ resources: { kinds: [Pod] } }] }
+      verifyImages:
+        - imageReferences: ["ghcr.io/heimdall/*"]
+          mutateDigest: true
+          verifyDigest: true
+          attestors:
+            - entries:
+                - keyless:
+                    subject: "https://github.com/heimdall/*/.github/workflows/release.yml@refs/tags/*"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: "https://rekor.sigstore.dev"
 ```
 
 The digest pin, the registry allowlist, the resource bounds, the restricted
-pod security context, the secret reference, and the default-deny sibling
-policy are §5.3 requirements the engine enforces — not style preferences.
+pod security context, the secret reference, the default-deny sibling policy,
+and the enforcing signed-image policy (keyless attestor with `rekor.url`,
+matched against Pods — the level where admission sees `spec.containers`) are
+§5.3 requirements the engine enforces — not style preferences. The policy is
+enforcing because a Kyverno apply has accepted a passing manifest and
+rejected a violating one; until that apply ran, this was a draft.

@@ -170,6 +170,19 @@ and a fix. Group repeated issues (ten workloads without resource bounds are
 one finding with a list of files). Mark dated claims — Kubernetes version,
 retirement dates, add-on maturity — with `(verify)` where the playbook does.
 
+[`examples/review-infra.md`](../../examples/review-infra.md) is the
+**canonical report shape**: mirror its section order (Verdict, Must fix,
+Should fix, Consider, What the platform already does well) and its finding
+anatomy (heading with `file:line` and the playbook sections, quoted
+snippet, consequence, smallest fix).
+
+Engine line numbers are **element-anchored**: the engine reports the line of
+the offending element (the `image:`, `privileged:`, `stringData:`, or
+`hostPath:` key), not just the document start. Remaining limitation: line
+numbers inside single-line flow mappings (a `{ }` map written on one line)
+fall back to the document start, and `.tf` findings anchor at regex line
+granularity rather than full HCL parsing.
+
 ## 8. Anti-pattern cheat sheet (§13)
 
 Reject in review: console changes in production; Ingress NGINX for new work;
