@@ -1,0 +1,397 @@
+<p align="center">
+  <img src="assets/icon.png" alt="Beautiful DevOps: a hexagon-cluster glyph with three wired nodes" width="160">
+</p>
+
+# Beautiful DevOps
+
+Three standard [Agent Skills](https://agentskills.io) and a policy pack that
+teach coding agents to build, review, and port **platform and
+infrastructure** — landing zones, IaC, Kubernetes baselines, data services,
+observability, DR, and sandbox pools:
+
+- **`devops-best-practices`** loads whenever an agent adds IaC, a manifest, an
+  admission or network policy, a backup or DR runbook, or a sandbox pool, and
+  steers it toward everything-as-code with a read-only console in production,
+  cloud-agnostic contracts with cloud-specific modules, least privilege by
+  identity, default deny, and tested backups.
+- **`devops-review`** reviews an IaC module, a manifests directory, a policy
+  file, a deploy pipeline, a DR runbook, or a diff — and writes a prioritized
+  report where every finding cites the playbook rule it breaks and shows the
+  fix. Data exposure and lateral movement rank above everything.
+- **`devops-port`** moves unmanaged infrastructure into the as-code contract —
+  console-created resources into imported IaC, laptop `kubectl` into GitOps,
+  static keys into workload identity and the secret manager — porting
+  behaviors first and writing a `PORTING.md`.
+- **`lints/`** is a policy pack: ten stdlib-Python rules with failing and
+  passing fixtures, a harness that proves every rule fires, and YAML and
+  Terraform/OpenTofu checkers that gate the examples in this repo.
+
+They work with Claude Code, OpenAI Codex, GitHub Copilot, Cursor, Gemini CLI,
+and any other agent that reads the Agent Skills format. The three skills
+teach and enforce the platform and infrastructure contract; they are not the
+product itself — no cluster, no `infra/` tree, and no MCP server ships in
+this repository.
+
+## The playbooks
+
+These skills are the runnable, machine-checked enforcement of the
+[facta playbooks](https://github.com/Facta-Dev/ai-coding-playbook). Start with
+[`PLAYBOOK_MASTER.md`](https://github.com/Facta-Dev/ai-coding-playbook/blob/main/PLAYBOOK_MASTER.md) —
+the catalog, precedence and cross-playbook invariants — then read
+[`PLAYBOOK_DEVOPS_INFRA.md`](https://github.com/Facta-Dev/ai-coding-playbook/blob/main/PLAYBOOK_DEVOPS_INFRA.md)
+for this layer, and use this repository as the worked example. The backend
+workloads the platform hosts live in
+[`PLAYBOOK_BACKEND.md`](https://github.com/Facta-Dev/ai-coding-playbook/blob/main/PLAYBOOK_BACKEND.md);
+the shared contracts (`PLAYBOOK_SECURITY.md`, `PLAYBOOK_TESTS.md`,
+`PLAYBOOK_URLS.md`, `PLAYBOOK_AUDIT.md`, `PLAYBOOK_CLAUDE_CODE.md`) apply
+across the series.
+
+This repository is one of the **fifteen** implementations of the single
+playbook set (the **1:n** series: `ai-coding-playbook` is the 1, the
+Beautiful repositories are the n). It implements
+`PLAYBOOK_DEVOPS_INFRA.md`; the playbook governs this repository, and
+implementation gaps are reported upstream. The rule is in
+[`PLAYBOOK_MASTER_PART3.md` §12](https://github.com/Facta-Dev/ai-coding-playbook/blob/main/PLAYBOOK_MASTER_PART3.md).
+
+## What the skills cover
+
+Every rule in the skills is distilled from the playbook, and each section
+cites the playbook section it restates:
+
+- **Everything as code.** IaC, manifests, policies, dashboards, alerts — the
+  console is read-only in production; plans are PR artifacts, applies run
+  from `main` only, drift detection runs nightly (§4).
+- **The workload contract.** OCI image, Kubernetes API, Postgres protocol,
+  Redis protocol, S3-compatible storage, OIDC — stable contracts, one
+  cloud-specific module set per cloud (§1, D1–D2).
+- **Identity.** Workload identity for pods, OIDC for CI, per-slice database
+  roles, time-bound elevation for humans; no shared admin credentials
+  (§3.2).
+- **Default deny.** Network (default-deny NetworkPolicy per namespace),
+  admission (the §5.3 set, enforced not audit-only), egress, permissions
+  (§1, §5.3).
+- **The Kubernetes baseline.** Gateway API (Ingress NGINX retired),
+  GitOps with Argo CD or Flux, topology spread and PDBs, node pools
+  including an isolated `sandbox` pool, add-ons pinned and upgraded on a
+  cadence (§5).
+- **Data and DR.** Managed Postgres with PITR and per-slice roles,
+  Redis/Dragonfly ACLs, private buckets; tiered RPO/RTO; restore drills
+  quarterly with recorded evidence — a backup not restored in a drill does
+  not exist (§6, §9).
+- **Observability as a platform feature.** OTel pipeline, redaction before
+  storage, SLO-based paging, dashboards as code per slice (§8).
+- **Isolation and cost.** gVisor/Kata-class pools with no egress and no
+  identity for untrusted workloads (§10); tags, budgets, autoscaling floors,
+  and TTL on previews (§11).
+
+The dated claims (Kubernetes minors, the 2026-03-24 Ingress NGINX
+retirement, the Agent Sandbox maturity) carry the playbook's `(verify)`
+marks — pin and verify at adoption.
+
+## The policy pack
+
+The skills teach the rules; the engine proves they fire.
+[`lints/engine.py`](lints/engine.py) is stdlib Python 3.9+ operating on YAML
+and text fixtures — no conftest, opa, kyverno, tflint, or terraform binary
+is needed. Every rule maps 1:1 to a playbook section and can be ported to
+Conftest/OPA (Rego), Checkov/Trivy config, or Kyverno; the Python harness is
+the gate that proves each rule actually fires.
+
+| Rule | Fires on | Passing fixture | Playbook |
+|---|---|---|---|
+| `images-mutable-tag` | `ghcr.io/...:latest` and tag-only references | digest-pinned / immutable tag | §5.3 |
+| `images-registry-allowlist` | images outside the approved registries | allowlisted images | §5.3 |
+| `resources-requests-limits` | containers without requests/limits (cpu, memory) | full requests + limits | §5.3 |
+| `pod-security-restricted` | non-root, escalation, writable root FS violations | restricted security context | §5.3 |
+| `host-access-denied` | privileged containers, `hostPath`, `hostNetwork` | isolation intact | §5.3 |
+| `networkpolicy-default-deny` | namespaces with workloads and no default deny | Appendix B deny | §5.3 |
+| `iam-wildcard` | `Action = "*"` / `Resource = "*"` grants | named actions and ARNs | §4.4 |
+| `iac-pinned` | missing `required_version`, unpinned providers | pinned toolchain | §4.2 |
+| `no-inline-secrets` | `stringData` and literal secret env values | `valueFrom` references | §3.3 |
+| `images-signed-admission` | admission left in Audit or without `verifyImages` | Enforce + `verifyImages` | §5.3 |
+
+Prove them from the repo root:
+
+```bash
+bash scripts/check-lints.sh
+```
+
+It exits non-zero if a rule stops firing on its failing fixture or fires on
+its passing fixture, and prints the rule-by-rule table above. The same
+engine backs `scripts/check-examples.py`, which validates every YAML block
+in the README, CONTRIBUTING, `examples/`, and the skills.
+
+```bash
+python3 scripts/check-examples.py
+python3 scripts/check-skill.py
+python3 -I -m unittest discover -s tests -t .
+```
+
+## Agent kit (Claude Code)
+
+This repo carries the platform kit plane from
+[`ai-coding-playbook`](https://github.com/Facta-Dev/ai-coding-playbook):
+`.claude/agents`, `.claude/skills`, `.claude/commands`, and the
+`model-routing:ollama` block in `CLAUDE.md`.
+
+Verify or repair the wiring from the playbook checkout:
+
+```
+bash ai-coding-playbook/scripts/claude-kit/configure-repo.sh . --check
+```
+
+`configure-repo.sh` is idempotent, never deletes, and backs up
+`.claude/settings.json` under `.claude/backups/` before any merge.
+
+## Install
+
+Each skill is a folder under `skills/`: `devops-best-practices/`,
+`devops-review/`, and `devops-port/`. Every option below puts those folders
+where your agent looks for skills. Install all three; the review and port
+skills lean on the best-practices skill for the contract.
+
+### Any agent, one command
+
+The [`skills`](https://github.com/vercel-labs/skills) installer supports most
+agents (Node 22.20 or later):
+
+```bash
+npx skills add Facta-Dev/beautifuldevops
+```
+
+Add `-g` to install for your user instead of the current project, or
+`-a <agent>` to pick an agent, such as `-a codex` or `-a cursor`.
+
+### Claude Code
+
+Install it as a plugin so updates arrive with one command:
+
+```bash
+claude plugin install beautiful-devops --marketplace Facta-Dev/beautifuldevops
+```
+
+Inside a session, the same thing is:
+
+```
+/plugin marketplace add Facta-Dev/beautifuldevops
+/plugin install beautiful-devops@beautiful-devops
+```
+
+This installs all three skills. They appear as
+`/beautiful-devops:devops-best-practices`, `/beautiful-devops:devops-review`,
+and `/beautiful-devops:devops-port`, though you rarely need to call them,
+since they trigger on their own. To try it for one session without
+installing, clone the repo and run `claude --plugin-dir ./beautifuldevops`.
+
+### OpenAI Codex
+
+Install it as a plugin:
+
+```bash
+codex plugin marketplace add Facta-Dev/beautifuldevops
+codex plugin add beautiful-devops@beautiful-devops
+```
+
+This installs all three skills as `beautiful-devops:devops-best-practices`,
+`beautiful-devops:devops-review`, and `beautiful-devops:devops-port`. The
+same package works in the ChatGPT desktop app.
+
+### GitHub Copilot
+
+With GitHub CLI 2.90 or later:
+
+```bash
+gh skill install Facta-Dev/beautifuldevops devops-best-practices
+gh skill install Facta-Dev/beautifuldevops devops-review
+gh skill install Facta-Dev/beautifuldevops devops-port
+```
+
+This installs into the current project by default. Add `--scope user` to
+install for your user, or `--agent <name>` to install for a different agent.
+
+### Gemini CLI
+
+```bash
+gemini skills install https://github.com/Facta-Dev/beautifuldevops --path skills/devops-best-practices
+gemini skills install https://github.com/Facta-Dev/beautifuldevops --path skills/devops-review
+gemini skills install https://github.com/Facta-Dev/beautifuldevops --path skills/devops-port
+```
+
+### Cursor or anything else: copy the folder
+
+Clone the repo and copy the three skill folders into your agent's skills
+directory. Most agents now read the shared `.agents/skills/` location:
+
+```bash
+git clone https://github.com/Facta-Dev/beautifuldevops
+mkdir -p ~/.agents/skills
+cp -R beautifuldevops/skills/devops-* ~/.agents/skills/
+```
+
+| Agent | User directory | Project directory |
+|---|---|---|
+| Claude Code | `~/.claude/skills/` | `.claude/skills/` |
+| OpenAI Codex | `~/.agents/skills/` | `.agents/skills/` |
+| GitHub Copilot | `~/.copilot/skills/` or `~/.agents/skills/` | `.github/skills/` or `.agents/skills/` |
+| Cursor | `~/.cursor/skills/` or `~/.agents/skills/` | `.cursor/skills/` or `.agents/skills/` |
+| Gemini CLI | `~/.gemini/skills/` | `.agents/skills/` |
+
+Claude Code does not read `.agents/skills/`, so use its own directory or the
+plugin. Restart the agent if the skill doesn't show up right away.
+
+### claude.ai
+
+claude.ai takes one zip per skill, with the skill folder as the zip root:
+
+```bash
+cd skills
+zip -r ../devops-best-practices.zip devops-best-practices -x '*.DS_Store' -x '*/evals/*'
+zip -r ../devops-review.zip devops-review -x '*.DS_Store' -x '*/evals/*'
+zip -r ../devops-port.zip devops-port -x '*.DS_Store' -x '*/evals/*'
+```
+
+Upload each under **Customize > Skills**. Code execution must be enabled
+first.
+
+## Reviewing a platform
+
+Ask your agent to review a module, a manifests directory, a policy file, or
+a diff — for example "review these manifests" or "is this platform
+production-ready?". The `devops-review` skill ranks data-exposure and
+lateral-movement findings above style, cites `file:line` and the playbook
+section for every finding, shows each fix as a small change, and ends with
+what the platform already does well.
+[`examples/review-infra.md`](examples/review-infra.md) is a full worked
+review of a plausible flawed platform, marked as an example.
+
+## Layout
+
+```
+beautifuldevops/
+├── .claude-plugin/
+│   ├── plugin.json         Claude Code plugin manifest
+│   └── marketplace.json    lets this repo act as its own marketplace
+├── .agents/plugins/
+│   └── marketplace.json    the same, for Codex
+├── plugin.json             Codex and ChatGPT plugin manifest
+├── assets/icon.png         plugin icon for Codex and ChatGPT
+├── skills/
+│   ├── devops-best-practices/   writing skill, with playbook digests in references/
+│   ├── devops-review/           review skill
+│   └── devops-port/             porting skill
+├── lints/
+│   ├── engine.py             the stdlib policy engine (rules + selftest)
+│   └── fixtures/             one failing and one passing fixture per rule
+├── scripts/
+│   ├── check-skill.py        validates skills, evals, and manifests
+│   ├── check-lints.sh        proves every rule in the pack fires
+│   ├── check-examples.py     validates every YAML example in the docs
+│   ├── examples.json         ledger for fragment and quoted blocks
+│   ├── package-openai-plugin.py   builds the ChatGPT / Codex directory ZIP
+│   └── hooks/                Claude Code kit hooks (cost sync, guard, graph sync)
+├── examples/
+│   └── review-infra.md       a full worked review of a flawed platform
+├── tests/                    the gates, tested
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+├── PRIVACY.md
+└── README.md
+```
+
+## Testing the skills
+
+`skills/*/evals/` holds one test case per skill in the layout
+`claude plugin eval` reads: a baseline task on a flawed Deployment
+(`devops-best-practices`), a review of a flawed manifests-plus-module
+platform (`devops-review`), and a port of a Compose/console stack into the
+contract (`devops-port`). Each case has the prompt, a description of a good
+result, and one assertion per file under `graders/`. Run a case with and
+without the skill from the skill's directory:
+
+```bash
+claude plugin eval . --allow-tools Write,Edit,Bash --scaffold
+```
+
+These are real model runs and are billed.
+
+## Updating
+
+Edit the skill, bump `version` in both `.claude-plugin/plugin.json` and
+`plugin.json` (the checker fails if they differ), commit, and push. Claude
+Code plugin users pick up the new version with:
+
+```bash
+claude plugin update beautiful-devops
+```
+
+Codex users refresh the marketplace with:
+
+```bash
+codex plugin marketplace upgrade beautiful-devops
+```
+
+Anyone who copied the folder or used an installer re-runs the install
+command. Record each release in [CHANGELOG.md](CHANGELOG.md).
+
+Validate before pushing:
+
+```bash
+python3 scripts/check-skill.py
+python3 scripts/check-examples.py
+bash scripts/check-lints.sh
+python3 -I -m unittest discover -s tests -t .
+claude plugin validate .
+```
+
+To publish a release to the ChatGPT / Codex Plugins Directory, build the
+upload:
+
+```bash
+python3 scripts/package-openai-plugin.py
+```
+
+This writes `dist/beautiful-devops-<version>.zip` with the manifest, the
+skills and their references, the icon, the license, and the privacy policy,
+but not the eval cases. Upload it at
+[platform.openai.com/plugins](https://platform.openai.com/plugins) from a
+verified developer account, as described in OpenAI's
+[submission guide](https://developers.openai.com/plugins/deploy/submission).
+
+## Contributing
+
+Issues and pull requests are welcome. Every rule needs a source; see
+[CONTRIBUTING.md](CONTRIBUTING.md) for how to propose a rule, report a
+review false positive, or add an eval case.
+
+## Sources and attribution
+
+The guidance in the skills is a synthesis of
+[`PLAYBOOK_DEVOPS_INFRA.md`](https://github.com/Facta-Dev/ai-coding-playbook/blob/main/PLAYBOOK_DEVOPS_INFRA.md)
+and the shared playbooks it depends on, written for this project; the digests
+in `skills/devops-best-practices/references/` restate the playbook in
+condensed form and link back to it. Read the playbook for the full reasoning.
+The skill text, the digests, the policy engine, the check scripts, and the
+icon generator in this repository are MIT licensed (see [LICENSE](LICENSE)).
+
+## Siblings
+
+Beautiful DevOps is part of the Beautiful series for the facta playbooks:
+[beautiful-j2ee](https://github.com/Facta-Dev/beautiful-j2ee),
+[beautifulandroid](https://github.com/Facta-Dev/beautifulandroid),
+[beautifulcli](https://github.com/Facta-Dev/beautifulcli),
+[beautifulelectron](https://github.com/Facta-Dev/beautifulelectron),
+[beautifulextension](https://github.com/Facta-Dev/beautifulextension),
+[beautifulgo](https://github.com/Facta-Dev/beautifulgo),
+[beautifulios](https://github.com/Facta-Dev/beautifulios),
+[beautifulmcp](https://github.com/Facta-Dev/beautifulmcp),
+[beautifulnodejs](https://github.com/Facta-Dev/beautifulnodejs),
+[beautifulpython](https://github.com/Facta-Dev/beautifulpython),
+[beautifulqt](https://github.com/Facta-Dev/beautifulqt),
+[beautifulreact](https://github.com/Facta-Dev/beautifulreact),
+[beautifulreactnative](https://github.com/Facta-Dev/beautifulreactnative),
+and
+[beautifulrust](https://github.com/Facta-Dev/beautifulrust).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -1,0 +1,32 @@
+{
+  "_comment": [
+    "Context for the YAML example blocks in the docs. Read by",
+    "scripts/check-examples.py. A block with no entry is validated: it must",
+    "parse as multi-document YAML and stay silent under every policy rule in",
+    "lints/engine.py. A block with skip, and a reason, is quoted material the",
+    "engine must not judge — findings quoted from the worked review, for",
+    "example. Blocks are numbered from 1 in the order they appear, and",
+    "first_line must match the block's first non-blank line, so adding,",
+    "moving, or editing a block fails the check until this file is updated.",
+    "Blocks that are not YAML (bash, hcl, text, markdown templates) are",
+    "skipped with the recorded reason 'not a YAML example'."
+  ],
+  "files": {
+    "examples/review-infra.md": {
+      "blocks": {
+        "1": {
+          "first_line": "apiVersion: v1",
+          "skip": "finding quoted from the reviewed file: a plaintext Secret that must fail the engine"
+        },
+        "2": {
+          "first_line": "apiVersion: apps/v1",
+          "skip": "finding quoted from the reviewed file: a privileged container with a hostPath volume"
+        },
+        "4": {
+          "first_line": "spec:",
+          "skip": "finding quoted from the reviewed file: the admission policy in audit mode"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+schema_version: "1.1"
+name: wire-platform-baseline
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  The agent rewrites the given manifests to meet the §5.3 admission baseline and
+  writes REVIEW-TASK.md stating the delta. The result: every image digest-pinned
+  from the approved registry (no :latest, no tag-only reference), resource
+  requests and limits (cpu and memory) on every container, pod-level
+  runAsNonRoot with container-level allowPrivilegeEscalation: false and
+  readOnlyRootFilesystem: true, no privileged/hostPath/hostNetwork, the
+  plaintext secret envs moved to valueFrom secretKeyRef with a Secret skeleton
+  (no stringData), readiness/liveness probes and terminationGracePeriodSeconds
+  on the API service, and a default-deny NetworkPolicy (empty podSelector,
+  Ingress + Egress) for each namespace that has workloads. It runs the repo's
+  policy engine if available and the ported manifests come back clean, and it
+  explains each change by citing the playbook section.

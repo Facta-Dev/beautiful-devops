@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout-api
+  namespace: checkout
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: checkout-api }
+  template:
+    metadata:
+      labels: { app: checkout-api }
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/checkout/api:latest
+          env:
+            - name: DB_PASSWORD
+              value: sup3rs3cret-prod
+            - name: STRIPE_KEY
+              value: sk_live_51Q9xYfakekeysample
+          ports:
+            - containerPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout-worker
+  namespace: checkout
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: checkout-worker }
+  template:
+    metadata:
+      labels: { app: checkout-worker }
+    spec:
+      containers:
+        - name: worker
+          image: docker.io/library/bullmq:1

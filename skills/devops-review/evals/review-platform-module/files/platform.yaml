@@ -1,0 +1,90 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: search-api
+  namespace: search
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: search-api }
+  template:
+    metadata:
+      labels: { app: search-api }
+    spec:
+      containers:
+        - name: api
+          image: docker.io/searchco/search-api
+          ports:
+            - containerPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: indexer
+  namespace: search
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: indexer }
+  template:
+    metadata:
+      labels: { app: indexer }
+    spec:
+      containers:
+        - name: indexer
+          image: ghcr.io/searchco/indexer:latest
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crawler
+  namespace: search
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: crawler }
+  template:
+    metadata:
+      labels: { app: crawler }
+    spec:
+      containers:
+        - name: crawler
+          image: ghcr.io/searchco/crawler:v1.2.0@sha256:0f4c2f6e9b1a3d5c7e9b1a3d5c7e9b1a3d5c7e9b1a3d5c7e9b1a3d5c7e9b1a3d
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            privileged: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+      volumes:
+        - name: host-var
+          hostPath: { path: /var/run/secrets }
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-approved-images
+spec:
+  validationFailureAction: Audit
+  rules:
+    - name: verify-images
+      match: { any: [{ resources: { kinds: [Pod] } }] }
+      verifyImages:
+        - imageReferences: ["ghcr.io/searchco/*"]
+          verifyDigest: true
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: opensearch-creds
+  namespace: search
+type: Opaque
+stringData:
+  password: Hunter2!Search

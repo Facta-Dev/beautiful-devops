@@ -1,0 +1,33 @@
+{
+  "name": "beautiful-devops",
+  "version": "0.1.0",
+  "description": "Build, review, and port platform and infrastructure: three skills distilled from the facta platform playbook (everything as code, default deny, tested backups), plus a policy pack that proves each rule fires.",
+  "license": "MIT",
+  "author": {
+    "name": "Facta-Dev",
+    "url": "https://github.com/Facta-Dev"
+  },
+  "homepage": "https://facta.dev/products/beautiful",
+  "repository": "https://github.com/Facta-Dev/beautifuldevops",
+  "keywords": [
+    "admission",
+    "agents",
+    "best-practices",
+    "backup",
+    "code-review",
+    "devops",
+    "dr",
+    "finops",
+    "gatekeeper",
+    "gitops",
+    "iac",
+    "kubernetes",
+    "kyverno",
+    "observability",
+    "opentofu",
+    "policy",
+    "porting",
+    "skill",
+    "terraform"
+  ]
+}

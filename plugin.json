@@ -1,0 +1,63 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "beautiful-devops",
+  "version": "0.1.0",
+  "description": "Build, review, and port platform and infrastructure: three skills distilled from the facta platform playbook (everything as code, default deny, tested backups), plus a policy pack that proves each rule fires.",
+  "author": {
+    "name": "Facta-Dev",
+    "url": "https://github.com/Facta-Dev"
+  },
+  "homepage": "https://facta.dev/products/beautiful",
+  "repository": "https://github.com/Facta-Dev/beautifuldevops",
+  "license": "MIT",
+  "keywords": [
+    "admission",
+    "agents",
+    "best-practices",
+    "backup",
+    "code-review",
+    "devops",
+    "dr",
+    "finops",
+    "gitops",
+    "iac",
+    "kubernetes",
+    "opentofu",
+    "policy",
+    "porting",
+    "skill",
+    "terraform"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Beautiful DevOps",
+        "shortDescription": "Build, review, port IaC",
+        "longDescription": "Three skills for platform and infrastructure engineers on Kubernetes, Terraform, and OpenTofu, distilled from the facta platform and infrastructure playbook (landing zone, identity, IaC, cluster baseline, data services, observability, DR).\n\ndevops-best-practices guides new platform work: everything as code in Git with a read-only console in production; cloud-agnostic contracts with cloud-specific modules; least privilege by identity (workload identity, OIDC for CI, per-slice database roles); default deny for network, admission, egress, and permissions; the Kubernetes baseline (Gateway API, GitOps, the §5.3 admission set, namespaces per deployable); managed data stores with tested backups; observability provisioned with the cluster; DR runbooks with RTO/RPO drills; isolated sandbox pools for untrusted workloads; and FinOps with tags, budgets, and preview TTLs.\n\ndevops-review reviews IaC modules, manifests, policies, pipelines, backups, and DR runbooks against the same contract and returns a prioritized report. Data exposure and lateral movement rank above everything. Every finding cites a file and line, the playbook rule it breaks, and the smallest fix.\n\ndevops-port moves unmanaged infrastructure into the contract — console-created resources into imported IaC, laptop kubectl into GitOps, static keys into workload identity and the secret manager, and the backup story into drills — porting behaviors first and writing a PORTING.md.\n\nThe skills contain instructions and reference text only. They make no network calls and collect no data. A policy pack (stdlib Python rules with failing and passing fixtures) in the GitHub repository proves each machine-checkable rule fires; every rule maps one-to-one to a playbook section and can be ported to Conftest/OPA or Kyverno.",
+        "developerName": "Facta-Dev",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Design governed platform and infrastructure as code",
+          "Review IaC, manifests, and DR posture with cited playbook rules",
+          "Port unmanaged infrastructure into the as-code contract",
+          "Enforce the machine-checkable rules with a proven policy pack"
+        ],
+        "websiteURL": "https://github.com/Facta-Dev/beautifuldevops",
+        "supportURL": "https://github.com/Facta-Dev/beautifuldevops/issues",
+        "privacyPolicyURL": "https://github.com/Facta-Dev/beautifuldevops/blob/main/PRIVACY.md",
+        "termsOfServiceURL": "https://github.com/Facta-Dev/beautifuldevops/blob/main/PRIVACY.md",
+        "defaultPrompt": [
+          "Review these Kubernetes manifests against the platform baseline",
+          "Port this console-managed stack to IaC and GitOps",
+          "Write the default-deny and signed-image policies for this namespace"
+        ],
+        "brandColor": "#24486B",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      },
+      "publication": {
+        "release_notes": "Initial release: three platform skills, the policy pack with proven rules, and the DR checklist."
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "beautiful-devops",
+  "owner": {
+    "name": "Facta-Dev",
+    "url": "https://github.com/Facta-Dev"
+  },
+  "description": "Skills for building beautiful, governed platforms and infrastructure with Claude.",
+  "plugins": [
+    {
+      "name": "beautiful-devops",
+      "source": "./",
+      "description": "Skills that teach Claude to build, review, and port platform and infrastructure as code, distilled from the facta platform playbook, plus a policy pack that proves each rule fires."
+    }
+  ]
+}

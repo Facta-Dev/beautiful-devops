@@ -1,0 +1,39 @@
+name: Propose a rule
+description: Suggest a rule the skills should add, change, or drop
+labels: ["rule"]
+body:
+  - type: dropdown
+    id: skill
+    attributes:
+      label: Which skill?
+      options:
+        - devops-best-practices (building platforms)
+        - devops-review (reviewing platforms)
+        - devops-port (porting to the as-code contract)
+        - policy engine (lints/)
+    validations:
+      required: true
+  - type: textarea
+    id: rule
+    attributes:
+      label: The rule
+      description: One or two sentences, phrased as guidance an agent could follow.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: A link to the published guidance this comes from (the facta DEVOPS_INFRA playbook section, the Kubernetes Pod Security standards, the Kyverno policy library, and so on).
+    validations:
+      required: true
+  - type: textarea
+    id: before
+    attributes:
+      label: What the agent writes today
+      render: yaml
+  - type: textarea
+    id: after
+    attributes:
+      label: What it should write instead
+      render: yaml

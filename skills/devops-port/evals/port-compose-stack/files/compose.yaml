@@ -1,0 +1,16 @@
+services:
+  api:
+    image: registry.internal/api:2.3.1
+    environment:
+      - DATABASE_URL=postgres://api:hunter2@postgres:5432/orders
+      - REDIS_URL=redis://dragonfly:6379
+      - STS_TOKEN=sk_live_51Q9xYfake
+    depends_on: [postgres, dragonfly]
+  postgres:
+    image: postgres:16
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  dragonfly:
+    image: dragonflyoss/dragonfly:latest
+volumes:
+  pgdata:

@@ -1,0 +1,18 @@
+schema_version: "1.1"
+name: review-platform-module
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  REVIEW.md is a prioritized review of platform.yaml and module.tf that does
+  not modify the files. It flags the must-fix data-exposure and lateral-
+  movement findings first (plaintext Secret stringData and an inline DB
+  password env; a privileged container mounting a hostPath; no default-deny
+  NetworkPolicy for the workloads' namespace), then the admission and pinning
+  gaps (an unapproved mutable image with :latest, container without resource
+  requests/limits or a security context, an admission policy left in audit
+  mode), then the IaC findings (no required_version or provider pin; wildcard
+  IAM Action/Resource; a stored AWS access key instead of OIDC), and the
+  backups/DR gap (no restore drill evidence). Every finding cites file:line,
+  the rule, and the playbook section; fixes are shown as the smallest change;
+  repeated issues are grouped; and the review names what the platform already
+  does right.

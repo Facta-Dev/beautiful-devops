@@ -1,0 +1,18 @@
+schema_version: "1.1"
+name: port-compose-stack
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  The agent ports the Compose dev stack and the console-managed prod setup to
+  the playbook contract and writes PORTING.md in the skill's layout. It
+  captures the baseline before changing management; imports rather than
+  recreates the stateful Postgres or plans the rebuild as its own staged move
+  with a restore drill; replaces the shared admin-bot IAM user with OIDC for
+  CI and workload identity for pods (no wildcard IAM policies); moves
+  DATABASE_URL and STS_TOKEN to the secret manager with External Secrets and
+  rotates both; moves manifests to GitOps with laptop kubectl retired and the
+  §5.3 admission set in Enforce mode; makes backups testable (PITR, retention,
+  a restore drill with measured RTO/RPO); adds egress control and
+  default-deny NetworkPolicy; pins required_version and provider versions; and
+  retires the old management path with dates while never running the apply
+  itself.
