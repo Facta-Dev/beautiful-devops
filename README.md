@@ -169,7 +169,7 @@ The [`skills`](https://github.com/vercel-labs/skills) installer supports most
 agents (Node 22.20 or later):
 
 ```bash
-npx skills add Facta-Dev/beautifuldevops
+npx skills add Facta-Dev/beautiful-devops
 ```
 
 Add `-g` to install for your user instead of the current project, or
@@ -180,13 +180,13 @@ Add `-g` to install for your user instead of the current project, or
 Install it as a plugin so updates arrive with one command:
 
 ```bash
-claude plugin install beautiful-devops --marketplace Facta-Dev/beautifuldevops
+claude plugin install beautiful-devops --marketplace Facta-Dev/beautiful-devops
 ```
 
 Inside a session, the same thing is:
 
 ```
-/plugin marketplace add Facta-Dev/beautifuldevops
+/plugin marketplace add Facta-Dev/beautiful-devops
 /plugin install beautiful-devops@beautiful-devops
 ```
 
@@ -194,14 +194,14 @@ This installs all three skills. They appear as
 `/beautiful-devops:devops-best-practices`, `/beautiful-devops:devops-review`,
 and `/beautiful-devops:devops-port`, though you rarely need to call them,
 since they trigger on their own. To try it for one session without
-installing, clone the repo and run `claude --plugin-dir ./beautifuldevops`.
+installing, clone the repo and run `claude --plugin-dir ./beautiful-devops`.
 
 ### OpenAI Codex
 
 Install it as a plugin:
 
 ```bash
-codex plugin marketplace add Facta-Dev/beautifuldevops
+codex plugin marketplace add Facta-Dev/beautiful-devops
 codex plugin add beautiful-devops@beautiful-devops
 ```
 
@@ -214,9 +214,9 @@ same package works in the ChatGPT desktop app.
 With GitHub CLI 2.90 or later:
 
 ```bash
-gh skill install Facta-Dev/beautifuldevops devops-best-practices
-gh skill install Facta-Dev/beautifuldevops devops-review
-gh skill install Facta-Dev/beautifuldevops devops-port
+gh skill install Facta-Dev/beautiful-devops devops-best-practices
+gh skill install Facta-Dev/beautiful-devops devops-review
+gh skill install Facta-Dev/beautiful-devops devops-port
 ```
 
 This installs into the current project by default. Add `--scope user` to
@@ -225,9 +225,9 @@ install for your user, or `--agent <name>` to install for a different agent.
 ### Gemini CLI
 
 ```bash
-gemini skills install https://github.com/Facta-Dev/beautifuldevops --path skills/devops-best-practices
-gemini skills install https://github.com/Facta-Dev/beautifuldevops --path skills/devops-review
-gemini skills install https://github.com/Facta-Dev/beautifuldevops --path skills/devops-port
+gemini skills install https://github.com/Facta-Dev/beautiful-devops --path skills/devops-best-practices
+gemini skills install https://github.com/Facta-Dev/beautiful-devops --path skills/devops-review
+gemini skills install https://github.com/Facta-Dev/beautiful-devops --path skills/devops-port
 ```
 
 ### Cursor or anything else: copy the folder
@@ -236,9 +236,9 @@ Clone the repo and copy the three skill folders into your agent's skills
 directory. Most agents now read the shared `.agents/skills/` location:
 
 ```bash
-git clone https://github.com/Facta-Dev/beautifuldevops
+git clone https://github.com/Facta-Dev/beautiful-devops
 mkdir -p ~/.agents/skills
-cp -R beautifuldevops/skills/devops-* ~/.agents/skills/
+cp -R beautiful-devops/skills/devops-* ~/.agents/skills/
 ```
 
 | Agent | User directory | Project directory |
@@ -280,7 +280,7 @@ review of a plausible flawed platform, marked as an example.
 ## Layout
 
 ```
-beautifuldevops/
+beautiful-devops/
 ├── .claude-plugin/
 │   ├── plugin.json         Claude Code plugin manifest
 │   └── marketplace.json    lets this repo act as its own marketplace
@@ -390,20 +390,20 @@ icon generator in this repository are MIT licensed (see [LICENSE](LICENSE)).
 
 Beautiful DevOps is part of the Beautiful series for the facta playbooks:
 [beautiful-j2ee](https://github.com/Facta-Dev/beautiful-j2ee),
-[beautifulandroid](https://github.com/Facta-Dev/beautifulandroid),
-[beautifulcli](https://github.com/Facta-Dev/beautifulcli),
-[beautifulelectron](https://github.com/Facta-Dev/beautifulelectron),
-[beautifulextension](https://github.com/Facta-Dev/beautifulextension),
-[beautifulgo](https://github.com/Facta-Dev/beautifulgo),
-[beautifulios](https://github.com/Facta-Dev/beautifulios),
-[beautifulmcp](https://github.com/Facta-Dev/beautifulmcp),
-[beautifulnodejs](https://github.com/Facta-Dev/beautifulnodejs),
-[beautifulpython](https://github.com/Facta-Dev/beautifulpython),
-[beautifulqt](https://github.com/Facta-Dev/beautifulqt),
-[beautifulreact](https://github.com/Facta-Dev/beautifulreact),
-[beautifulreactnative](https://github.com/Facta-Dev/beautifulreactnative),
+[beautiful-android](https://github.com/Facta-Dev/beautiful-android),
+[beautiful-cli](https://github.com/Facta-Dev/beautiful-cli),
+[beautiful-electron](https://github.com/Facta-Dev/beautiful-electron),
+[beautiful-extension](https://github.com/Facta-Dev/beautiful-extension),
+[beautiful-go](https://github.com/Facta-Dev/beautiful-go),
+[beautiful-ios](https://github.com/Facta-Dev/beautiful-ios),
+[beautiful-mcp](https://github.com/Facta-Dev/beautiful-mcp),
+[beautiful-nodejs](https://github.com/Facta-Dev/beautiful-nodejs),
+[beautiful-python](https://github.com/Facta-Dev/beautiful-python),
+[beautiful-qt](https://github.com/Facta-Dev/beautiful-qt),
+[beautiful-react](https://github.com/Facta-Dev/beautiful-react),
+[beautiful-react-native](https://github.com/Facta-Dev/beautiful-react-native),
 and
-[beautifulrust](https://github.com/Facta-Dev/beautifulrust).
+[beautiful-rust](https://github.com/Facta-Dev/beautiful-rust).
 
 ## License
 

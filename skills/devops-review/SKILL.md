@@ -27,7 +27,7 @@ the user asks for that.
 > playbook section. Security-boundary findings also draw on
 > [`PLAYBOOK_SECURITY.md`](https://github.com/Facta-Dev/ai-coding-playbook/blob/main/PLAYBOOK_SECURITY.md)
 > §12–§13. When a Python toolchain is available, run
-> `python3 lints/engine.py <files>` from the beautifuldevops repo on the
+> `python3 lints/engine.py <files>` from the beautiful-devops repo on the
 > manifests under review; the rules there are the machine-checkable subset
 > of §4.4 and §5.3.
 

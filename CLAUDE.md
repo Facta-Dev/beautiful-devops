@@ -1,4 +1,4 @@
-# beautifuldevops — agent instructions
+# beautiful-devops — agent instructions
 
 ## Model routing (Claude Code + Ollama)
 

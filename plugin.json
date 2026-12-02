@@ -8,7 +8,7 @@
     "url": "https://github.com/Facta-Dev"
   },
   "homepage": "https://facta.dev/products/beautiful",
-  "repository": "https://github.com/Facta-Dev/beautifuldevops",
+  "repository": "https://github.com/Facta-Dev/beautiful-devops",
   "license": "MIT",
   "keywords": [
     "admission",
@@ -42,10 +42,10 @@
           "Port unmanaged infrastructure into the as-code contract",
           "Enforce the machine-checkable rules with a proven policy pack"
         ],
-        "websiteURL": "https://github.com/Facta-Dev/beautifuldevops",
-        "supportURL": "https://github.com/Facta-Dev/beautifuldevops/issues",
-        "privacyPolicyURL": "https://github.com/Facta-Dev/beautifuldevops/blob/main/PRIVACY.md",
-        "termsOfServiceURL": "https://github.com/Facta-Dev/beautifuldevops/blob/main/PRIVACY.md",
+        "websiteURL": "https://github.com/Facta-Dev/beautiful-devops",
+        "supportURL": "https://github.com/Facta-Dev/beautiful-devops/issues",
+        "privacyPolicyURL": "https://github.com/Facta-Dev/beautiful-devops/blob/main/PRIVACY.md",
+        "termsOfServiceURL": "https://github.com/Facta-Dev/beautiful-devops/blob/main/PRIVACY.md",
         "defaultPrompt": [
           "Review these Kubernetes manifests against the platform baseline",
           "Port this console-managed stack to IaC and GitOps",

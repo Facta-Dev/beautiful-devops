@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The beautifuldevops policy engine: a stdlib-only port of the playbook's
+"""The beautiful-devops policy engine: a stdlib-only port of the playbook's
 policy-as-code checks (PLAYBOOK_DEVOPS_INFRA.md §4.4, §5.3).
 
 Each rule restates one playbook requirement, carries the section it comes
@@ -846,7 +846,7 @@ def format_finding(f: Finding) -> str:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="beautifuldevops policy engine")
+    parser = argparse.ArgumentParser(description="beautiful-devops policy engine")
     parser.add_argument("paths", nargs="*", type=Path, help="files or directories to scan")
     parser.add_argument("--selftest", action="store_true", help="run the fixture matrix")
     args = parser.parse_args(argv)

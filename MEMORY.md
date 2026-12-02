@@ -1,4 +1,4 @@
-# MEMORY.md — beautifuldevops
+# MEMORY.md — beautiful-devops
 
 Durable operational memory for this repo: decisions, constraints and
 pointers. One fact per line under the right heading; no transcripts, no
@@ -46,7 +46,7 @@ knowledge-sync hook keeps both fresh after edits.
 
 - Playbooks: `ai-coding-playbook/PLAYBOOK_DEVOPS_INFRA.md` (+ MASTER,
   BACKEND, SECURITY, TESTS).
-- Sibling with the shared plane and manifest shape: `work/beautifulmcp`.
+- Sibling with the shared plane and manifest shape: `work/beautiful-mcp`.
 - Eval layout: `case.yaml` (`schema_version`, `name`, `expected_outcome`),
   `prompt.md` (tags/max_turns/timeout_seconds), `graders/NN-slug.md`
   (type/focus/weight), `files/` + `place-files.sh`.
