@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "beautiful-devops - Container Architecture",
+    "quality_profile": "showcase",
+    "output": "c4-containers.html",
+    "repository": {
+      "url": "https://github.com/Facta-Dev/beautiful-devops",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "09f02d088b7df4d05d82f12d83a4d0d3c8dc4f40"
+    }
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    {
+      "id": "agent-runtime",
+      "type": "external",
+      "label": "Agent runtime",
+      "sublabel": "Claude Code · Codex · Copilot · Gemini",
+      "sources": [
+        { "path": "README.md", "line": 29, "end_line": 29 }
+      ]
+    },
+    {
+      "id": "skills",
+      "type": "backend",
+      "label": "Agent Skills",
+      "sublabel": "best-practices · review · port",
+      "sources": [
+        { "path": "skills/devops-best-practices/SKILL.md", "line": 46, "end_line": 70 },
+        { "path": "skills/devops-review/SKILL.md", "line": 15, "end_line": 20 },
+        { "path": "skills/devops-port/SKILL.md", "line": 16, "end_line": 22 }
+      ]
+    },
+    {
+      "id": "engine",
+      "type": "backend",
+      "label": "Policy engine",
+      "sublabel": "lints/engine.py · ten rules",
+      "sources": [
+        { "path": "lints/engine.py", "line": 698, "end_line": 749 }
+      ]
+    },
+    {
+      "id": "fixtures",
+      "type": "database",
+      "label": "Fixtures",
+      "sublabel": "one failing + one passing per rule",
+      "sources": [
+        { "path": "lints/engine.py", "line": 806, "end_line": 841 }
+      ]
+    },
+    {
+      "id": "gates",
+      "type": "cloud",
+      "label": "Check gates",
+      "sublabel": "check-lints · check-skill · check-examples · tests",
+      "sources": [
+        { "path": "scripts/check-lints.sh", "line": 1, "end_line": 17 },
+        { "path": "scripts/check-skill.py", "line": 1, "end_line": 5 },
+        { "path": "scripts/check-examples.py", "line": 1, "end_line": 15 }
+      ]
+    },
+    {
+      "id": "manifests",
+      "type": "backend",
+      "label": "Plugin manifests",
+      "sublabel": "plugin.json · .claude-plugin · .agents",
+      "sources": [
+        { "path": "plugin.json", "line": 1, "end_line": 12 },
+        { "path": ".claude-plugin/marketplace.json", "line": 1, "end_line": 12 }
+      ]
+    },
+    {
+      "id": "packaging",
+      "type": "backend",
+      "label": "Package script",
+      "sublabel": "scripts/package-openai-plugin.py",
+      "sources": [
+        { "path": "scripts/package-openai-plugin.py", "line": 1, "end_line": 11 }
+      ]
+    },
+    {
+      "id": "playbook",
+      "type": "external",
+      "label": "Playbook",
+      "sublabel": "PLAYBOOK_DEVOPS_INFRA.md · source of truth",
+      "sources": [
+        { "path": "skills/devops-best-practices/references/landing-zone-and-identity.md", "line": 3, "end_line": 7 }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Delivery - skills, engine, fixtures, gates",
+      "wraps": ["skills", "engine", "fixtures", "gates"]
+    },
+    {
+      "kind": "region",
+      "label": "Distribution - manifests and packaging",
+      "wraps": ["manifests", "packaging"]
+    },
+    {
+      "kind": "region",
+      "label": "External systems",
+      "wraps": ["agent-runtime", "playbook"]
+    }
+  ],
+  "connections": [
+    { "id": "c1", "from": "agent-runtime", "to": "skills", "label": "loads on trigger" },
+    { "id": "c2", "from": "skills", "to": "playbook", "label": "restates · cites §N" },
+    { "id": "c3", "from": "skills", "to": "engine", "label": "points to lints/ rules", "variant": "emphasis" },
+    { "id": "c4", "from": "engine", "to": "fixtures", "label": "proves each rule fires", "variant": "emphasis" },
+    { "id": "c5", "from": "gates", "to": "engine", "label": "check-lints runs --selftest" },
+    { "id": "c6", "from": "engine", "to": "gates", "label": "backs check-examples" },
+    { "id": "c7", "from": "manifests", "to": "skills", "label": "packages the three skills" },
+    { "id": "c8", "from": "packaging", "to": "manifests", "label": "builds the dist ZIP" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "The delivery mechanism",
+      "items": [
+        "three skills ship: devops-best-practices loads on any IaC/manifest/policy/backup edit, devops-review writes a prioritized report that ranks data-exposure and lateral movement first, devops-port ports unmanaged infrastructure into the as-code contract and writes PORTING.md",
+        "lints/engine.py is the policy pack: ten stdlib-Python rules, each mapping 1:1 to a playbook section, each with a failing and a passing fixture under lints/fixtures/",
+        "scripts/check-lints.sh proves every rule fires on its failing fixture and stays silent on its passing one; check-skill.py, check-examples.py and the unittest suite are the other three gates"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "The engine is the gate",
+      "items": [
+        "the rules cover the machine-checkable subset of §4.4 and §5.3: images-mutable-tag, images-registry-allowlist, resources-requests-limits, pod-security-restricted, host-access-denied, networkpolicy-default-deny, iam-wildcard, iac-pinned, no-inline-secrets, images-signed-admission",
+        "directory scans read only policy files (.yaml/.yml and .tf/.hcl); markdown, shell and generated state are ignored, and the registry allowlist is platform-owned via lints/platform.yaml or DEVOPS_ALLOWED_REGISTRIES",
+        "the same scanner backs scripts/check-examples.py, so every YAML block in the docs must stay silent against the engine or carry a skip reason in scripts/examples.json"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Trust and identity",
+      "items": [
+        "least privilege by identity, not network location: OIDC for CI, workload identity for pods, per-slice database roles, time-bound elevation for humans - no shared admin credentials",
+        "secrets live in the cloud secret manager and reach namespaces through External Secrets or the Secrets Store CSI driver; the no-inline-secrets rule denies stringData and literal secret env values at the Git gate",
+        "no wildcard IAM: the iam-wildcard rule rejects Action = \"*\" and Resource = \"*\" grants in favor of named actions and ARNs"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "What this repo is not",
+      "items": [
+        "there is no runtime here: the skills are instructions and reference text only - no network calls, no data collected (PRIVACY.md), and no cluster, no infra/ tree, and no MCP server ships in this repository",
+        "the playbook (PLAYBOOK_DEVOPS_INFRA.md) is the external source of truth; this repository is one of fifteen implementations of the single 1:n playbook set, and implementation gaps are reported upstream",
+        "the package is a plugin: plugin.json carries the com.openai interface block, .claude-plugin/marketplace.json lets the repo act as its own marketplace, and scripts/package-openai-plugin.py builds the ChatGPT/Codex directory ZIP"
+      ]
+    }
+  ]
+}

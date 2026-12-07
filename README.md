@@ -415,9 +415,26 @@ hand-drawn:
 npx -y skills add tt-a1i/archify --skill archify --agent claude-code --global --copy --yes
 ```
 
-The set covers C4 containers, slices, auth and outbox sequences/workflows,
-data flow and runtime lifecycle. Regenerate it after a structural change; cite file:line
-evidence; nothing under `docs/` is imported by the build.
+<p align="center">
+  <img src="docs/architecture/c4-containers.svg" alt="Container architecture of beautiful-devops: the agent runtime loading the three devops skills, the policy engine with its fixtures and check gates, and the plugin manifests and packaging script that distribute them" width="100%">
+</p>
+
+The full index with JSON, HTML and SVG for each diagram lives in
+[`docs/architecture/README.md`](docs/architecture/README.md). The set covers C4
+containers, slices, auth and outbox algorithms and sequences, data flow and runtime
+lifecycle. Regenerate it after a structural change; cite file:line evidence; nothing
+under `docs/` is imported by the build.
+
+| Diagram | SVG | What it shows |
+|---|---|---|
+| [c4-containers](docs/architecture/c4-containers.html) | [svg](docs/architecture/c4-containers.svg) | The platform as a container view: the agent runtime loads the three skills, the policy engine proves them against fixtures, and manifests plus the package script distribute the kit, with the playbook and the facta working set outside the boundary |
+| [services-slices](docs/architecture/services-slices.architecture.html) | [svg](docs/architecture/services-slices.architecture.svg) | Module topology: one slice per skill with its references and evals, the enforcement slice around `lints/engine.py`, fixtures, gates and `tests/`, plus `scripts/` and `examples/`, with the slice walls keeping teaching, enforcement and distribution apart |
+| [auth-algorithm](docs/architecture/auth-algorithm.workflow.html) | [svg](docs/architecture/auth-algorithm.workflow.svg) | The identity algorithm, adapted to the credential and trust boundary: workload identity and OIDC for the runnable identity, per-slice database roles, the secret manager for values, and time-bound JIT elevation instead of shared admin credentials |
+| [outbox-algorithm](docs/architecture/outbox-algorithm.workflow.html) | [svg](docs/architecture/outbox-algorithm.workflow.svg) | The deferred-delivery path, adapted from a transactional outbox to the GitOps loop: Git holds the declared state, plan review is the delivery gate, apply runs only from reviewed `main`, and reconcile plus the nightly drift detection settle convergence |
+| [auth-sequence](docs/architecture/auth-sequence.sequence.html) | [svg](docs/architecture/auth-sequence.sequence.svg) | One credential resolution in time: the agent authenticates through workload identity or OIDC, secrets resolve into the narrowest per-slice role that fits, elevation is time-bound, and the shared admin credential never appears |
+| [outbox-sequence](docs/architecture/outbox-sequence.sequence.html) | [svg](docs/architecture/outbox-sequence.sequence.svg) | Reconciliation in time: plan review gates the apply, GitOps reconciles toward the declared state, the nightly drift run catches out-of-band change, and a drifting resource returns to review rather than a manual fix |
+| [database-dataflow](docs/architecture/database-dataflow.dataflow.html) | [svg](docs/architecture/database-dataflow.dataflow.svg) | Where the data goes: workload identity and the secret manager feed the managed data services (Postgres, Redis/Dragonfly, object storage), the OTel collector ships redacted telemetry to the Grafana backend, and backup, DR and the audit account close the loop |
+| [runtime-lifecycle](docs/architecture/runtime-lifecycle.lifecycle.html) | [svg](docs/architecture/runtime-lifecycle.lifecycle.svg) | The runtime states of a platform change: declare, plan and review, apply, reconcile, converged, with the rejected plan, the nightly drift branch and the quarterly restore drill as the exits back into the loop |
 
 ## License
 

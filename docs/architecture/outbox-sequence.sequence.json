@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "beautiful-devops - Async Reconciliation (GitOps + drift)",
+    "quality_profile": "showcase",
+    "output": "outbox-sequence.sequence.html",
+    "repository": {
+      "url": "https://github.com/Facta-Dev/beautiful-devops.git",
+      "provider": "github",
+      "revision": "09f02d088b7df4d05d82f12d83a4d0d3c8dc4f40"
+    }
+  },
+  "participants": [
+    {
+      "id": "git",
+      "type": "external",
+      "label": "Git repository",
+      "sublabel": "desired state - main",
+      "sources": [{ "path": "skills/devops-best-practices/references/iac-and-kubernetes.md", "line": 32, "end_line": 37 }]
+    },
+    {
+      "id": "pipeline",
+      "type": "backend",
+      "label": "CI pipeline",
+      "sublabel": "fmt - plan - apply",
+      "sources": [{ "path": "skills/devops-best-practices/references/iac-and-kubernetes.md", "line": 32, "end_line": 49 }]
+    },
+    {
+      "id": "gitops",
+      "type": "backend",
+      "label": "GitOps (Argo CD / Flux)",
+      "sublabel": "reconciliation loop",
+      "sources": [{ "path": "skills/devops-best-practices/references/iac-and-kubernetes.md", "line": 88, "end_line": 96 }]
+    },
+    {
+      "id": "cluster",
+      "type": "cloud",
+      "label": "Kubernetes cluster",
+      "sublabel": "live state",
+      "sources": [{ "path": "skills/devops-best-practices/SKILL.md", "line": 131, "end_line": 138 }]
+    },
+    {
+      "id": "drift",
+      "type": "security",
+      "label": "Drift detection",
+      "sublabel": "nightly scheduled plan",
+      "sources": [{ "path": "skills/devops-best-practices/references/iac-and-kubernetes.md", "line": 45, "end_line": 47 }]
+    }
+  ],
+  "segments": [
+    { "from": 160, "to": 360, "label": "Declare - converge to desired" },
+    { "from": 380, "to": 560, "label": "The async loop: reconcile and drift" }
+  ],
+  "messages": [
+    { "id": "q1", "from": "git", "to": "pipeline", "y": 170, "label": "merge to main - plans are PR artifacts" },
+    { "id": "q2", "from": "pipeline", "to": "cluster", "y": 210, "label": "apply (protected env - approval)", "variant": "emphasis" },
+    { "id": "q3", "from": "cluster", "to": "pipeline", "y": 250, "label": "apply evidence recorded", "variant": "return" },
+    { "id": "q4", "from": "gitops", "to": "git", "y": 290, "label": "watch desired state continuously" },
+    { "id": "q5", "from": "gitops", "to": "cluster", "y": 330, "label": "reconcile: converge live to desired" },
+    { "id": "q6", "from": "drift", "to": "cluster", "y": 400, "label": "nightly scheduled plan" },
+    { "id": "q7", "from": "cluster", "to": "drift", "y": 440, "label": "live state snapshot", "variant": "return" },
+    { "id": "q8", "from": "drift", "to": "git", "y": 480, "label": "drift opens issue - pages on security controls" },
+    { "id": "q9", "from": "git", "to": "gitops", "y": 520, "label": "corrected state - next reconcile", "variant": "return" }
+  ],
+  "activations": [
+    { "participant": "git", "from": 164, "to": 260, "type": "external" },
+    { "participant": "pipeline", "from": 164, "to": 260, "type": "backend" },
+    { "participant": "cluster", "from": 204, "to": 260, "type": "cloud" },
+    { "participant": "gitops", "from": 284, "to": 340, "type": "backend" },
+    { "participant": "drift", "from": 394, "to": 490, "type": "security" },
+    { "participant": "cluster", "from": 394, "to": 448, "type": "cloud" },
+    { "participant": "git", "from": 474, "to": 528, "type": "external" },
+    { "participant": "gitops", "from": 514, "to": 548, "type": "backend" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "The outbox role, adapted",
+      "items": [
+        "there is no transactional outbox in this repo - it is a policy pack, so outbox maps to the asynchronous reconciliation path the skills enforce",
+        "the durable store is Git plus the cluster's live state: nothing is spooled for later delivery, state is declared and continuously reconciled",
+        "GitOps is the async delivery loop - Argo CD or Flux watches desired state and converges the cluster, decoupling declaration from apply"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Reconciliation is the only apply",
+      "items": [
+        "applies run only from main through the pipeline; production applies need infra-owner approval, plus security approval for security-boundary changes",
+        "plans are PR artifacts - the reviewed plan is the evidence, and a module invisible to drift detection is half-managed",
+        "the console is read-only in production; a laptop apply is an anti-pattern"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Drift is the failure signal",
+      "items": [
+        "drift detection runs nightly, opens an issue, and pages when it affects security controls - a control that only exists in the console is unmanaged",
+        "reconciliation and drift form one loop: detected drift returns as a corrected desired state for the next reconcile",
+        "unsupported versions and unrehearsed restores are incidents, not debt"
+      ]
+    }
+  ]
+}

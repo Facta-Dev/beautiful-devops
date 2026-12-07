@@ -1,0 +1,142 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "beautiful-devops - Identity & Secret Resolution",
+    "quality_profile": "showcase",
+    "output": "auth-algorithm.workflow.html",
+    "repository": {
+      "url": "https://github.com/Facta-Dev/beautiful-devops",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "09f02d088b7df4d05d82f12d83a4d0d3c8dc4f40"
+    }
+  },
+  "lanes": [
+    { "id": "workload", "label": "Workload" },
+    { "id": "identity", "label": "Identity plane" },
+    { "id": "secretstore", "label": "Secret manager" },
+    { "id": "gate", "label": "Engine (Git gate)" }
+  ],
+  "phases": [
+    { "id": "bind", "label": "Bind to identity", "fromCol": 0, "toCol": 1 },
+    { "id": "scope", "label": "Least privilege", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "verify", "label": "Resolve and verify", "fromCol": 4, "toCol": 5 }
+  ],
+  "mainPath": ["need", "identity", "iam", "resolve", "mount", "scan"],
+  "nodes": [
+    {
+      "id": "need",
+      "lane": "workload",
+      "col": 0,
+      "type": "backend",
+      "label": "Workload needs a credential",
+      "sublabel": "DB_PASSWORD · API key",
+      "sources": [
+        { "path": "skills/devops-best-practices/SKILL.md", "line": 88, "end_line": 99 }
+      ]
+    },
+    {
+      "id": "identity",
+      "lane": "identity",
+      "col": 1,
+      "type": "security",
+      "label": "Bind to an identity",
+      "sublabel": "workload identity · OIDC · SSO",
+      "sources": [
+        { "path": "skills/devops-best-practices/references/landing-zone-and-identity.md", "line": 27, "end_line": 45 }
+      ]
+    },
+    {
+      "id": "iam",
+      "lane": "identity",
+      "col": 2,
+      "type": "security",
+      "label": "Least-privilege policy",
+      "sublabel": "named actions · no wildcard Action/Resource",
+      "sources": [
+        { "path": "lints/engine.py", "line": 511, "end_line": 531 },
+        { "path": "skills/devops-best-practices/references/landing-zone-and-identity.md", "line": 40, "end_line": 45 }
+      ]
+    },
+    {
+      "id": "resolve",
+      "lane": "secretstore",
+      "col": 3,
+      "type": "database",
+      "label": "Resolve from the manager",
+      "sublabel": "External Secrets · Secrets Store CSI",
+      "sources": [
+        { "path": "skills/devops-best-practices/references/landing-zone-and-identity.md", "line": 51, "end_line": 55 }
+      ]
+    },
+    {
+      "id": "mount",
+      "lane": "workload",
+      "col": 4,
+      "type": "backend",
+      "label": "Mount via valueFrom",
+      "sublabel": "secretKeyRef - never stringData",
+      "sources": [
+        { "path": "lints/engine.py", "line": 401, "end_line": 411 }
+      ]
+    },
+    {
+      "id": "scan",
+      "lane": "gate",
+      "col": 5,
+      "type": "backend",
+      "label": "Engine scans the Git surface",
+      "sublabel": "no-inline-secrets · iam-wildcard fire",
+      "sources": [
+        { "path": "lints/engine.py", "line": 730, "end_line": 748 }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "a1", "from": "need", "to": "identity", "label": "requests a credential" },
+    { "id": "a2", "from": "identity", "to": "iam", "label": "scoped to repo + env", "variant": "emphasis" },
+    { "id": "a3", "from": "iam", "to": "resolve", "label": "named actions only" },
+    { "id": "a4", "from": "resolve", "to": "mount", "label": "secret value" },
+    { "id": "a5", "from": "mount", "to": "scan", "label": "authored Git surface" },
+    { "id": "a6", "from": "scan", "to": "need", "label": "finding: inline secret / wildcard", "variant": "security", "role": "error" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "There is no authentication code here",
+      "items": [
+        "this repository is a skills pack: no login endpoint, no token service and no OAuth flow ships in it (README.md states no cluster, no infra/ tree and no MCP server), so auth maps to the credential/trust boundary the skills teach and the engine enforces",
+        "least privilege by identity, not network location: being inside the VPC grants nothing by itself - permissions attach to an identity, not a network position",
+        "the identity row is actor-specific: OIDC for CI, workload identity (IRSA/EKS Pod Identity/GKE/AKS) for pods, SSO + MFA with time-bound elevation for humans, per-slice roles for databases"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "The secret never ships in Git",
+      "items": [
+        "secrets live in the cloud secret manager and reach namespaces through External Secrets or the Secrets Store CSI driver; applications read environment variables or files, never the manager directly",
+        "the no-inline-secrets rule (lints/engine.py) is the Git surface of §3.3: it denies stringData and literal secret env values in favor of valueFrom + secretKeyRef",
+        "rotation is the migration rule: a port rotates everything it ever read, and KMS keys are per environment and data class, with separate keys for signing vs encryption"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "No wildcards",
+      "items": [
+        "the iam-wildcard rule rejects a bare \"*\" in an IAM Action or Resource grant, so an OIDC trust policy carries only what the release job needs: registry read, GitOps repo write, the specific cluster access",
+        "the devops-review report treats bare \"*\" in Action or Resource as a must-fix finding, ranked above style",
+        "a finding from either rule means the Git surface is wrong - the fix is to model the credential correctly, never to weaken, rename or silence the rule"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "The reader's answer",
+      "items": [
+        "start at the workload that needs the credential, follow the bind-scope-resolve-mount path, and finish at the engine gate that scans the authored files for the two anti-patterns (inline secrets, wildcard IAM)",
+        "the dashed edge from the gate back to the workload is the reject path: a no-inline-secrets or iam-wildcard finding means the credential model violates the contract and must be re-authored",
+        "the engine only sees the authored YAML/Terraform surface; identity design, break-glass drills and KMS rotation policy need a human review, which is what devops-review performs"
+      ]
+    }
+  ]
+}

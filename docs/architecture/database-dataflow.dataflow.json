@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "beautiful-devops - Dataflow: identity, data, observability, DR",
+    "quality_profile": "showcase",
+    "output": "database-dataflow.dataflow.html",
+    "repository": {
+      "url": "https://github.com/Facta-Dev/beautiful-devops.git",
+      "provider": "github",
+      "revision": "09f02d088b7df4d05d82f12d83a4d0d3c8dc4f40"
+    }
+  },
+  "stages": [
+    { "label": "Identity & secrets" },
+    { "label": "Data services" },
+    { "label": "Observability" },
+    { "label": "DR & audit" }
+  ],
+  "nodes": [
+    {
+      "id": "iam",
+      "type": "security",
+      "label": "Workload identity",
+      "sublabel": "IRSA - OIDC - per-slice roles",
+      "stage": 0,
+      "row": 0,
+      "sources": [{ "path": "skills/devops-best-practices/references/landing-zone-and-identity.md", "line": 27, "end_line": 48 }]
+    },
+    {
+      "id": "secret",
+      "type": "security",
+      "label": "Secret manager",
+      "sublabel": "External Secrets - CSI driver",
+      "stage": 0,
+      "row": 1,
+      "sources": [{ "path": "skills/devops-best-practices/SKILL.md", "line": 94, "end_line": 97 }]
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "Postgres",
+      "sublabel": "PITR - per-slice roles - RLS",
+      "stage": 1,
+      "row": 0,
+      "sources": [{ "path": "skills/devops-best-practices/references/data-observability-and-dr.md", "line": 9, "end_line": 25 }]
+    },
+    {
+      "id": "redis",
+      "type": "database",
+      "label": "Redis / Dragonfly",
+      "sublabel": "ACL per slice - noeviction",
+      "stage": 1,
+      "row": 1,
+      "sources": [{ "path": "skills/devops-best-practices/references/data-observability-and-dr.md", "line": 27, "end_line": 35 }]
+    },
+    {
+      "id": "object",
+      "type": "database",
+      "label": "Object storage",
+      "sublabel": "private buckets - versioning",
+      "stage": 1,
+      "row": 2,
+      "sources": [{ "path": "skills/devops-best-practices/references/data-observability-and-dr.md", "line": 37, "end_line": 49 }]
+    },
+    {
+      "id": "otel",
+      "type": "backend",
+      "label": "OTel Collector",
+      "sublabel": "PII/secret redaction processors",
+      "stage": 2,
+      "row": 0,
+      "sources": [{ "path": "skills/devops-best-practices/references/data-observability-and-dr.md", "line": 69, "end_line": 86 }]
+    },
+    {
+      "id": "grafana",
+      "type": "backend",
+      "label": "Grafana / backend",
+      "sublabel": "metrics - logs - traces",
+      "stage": 2,
+      "row": 1,
+      "sources": [{ "path": "skills/devops-best-practices/references/data-observability-and-dr.md", "line": 69, "end_line": 86 }]
+    },
+    {
+      "id": "audit",
+      "type": "external",
+      "label": "Security/audit account",
+      "sublabel": "append-only - alarmed",
+      "stage": 3,
+      "row": 0,
+      "sources": [{ "path": "skills/devops-best-practices/references/landing-zone-and-identity.md", "line": 73, "end_line": 86 }]
+    },
+    {
+      "id": "dr",
+      "type": "cloud",
+      "label": "Backup & DR",
+      "sublabel": "cross-region PITR - drill evidence",
+      "stage": 3,
+      "row": 1,
+      "sources": [{ "path": "skills/devops-best-practices/references/data-observability-and-dr.md", "line": 88, "end_line": 114 }]
+    }
+  ],
+  "flows": [
+    { "id": "df1", "from": "iam", "to": "postgres", "label": "per-slice runtime role", "variant": "security" },
+    { "id": "df2", "from": "iam", "to": "redis", "label": "ACL user per slice", "variant": "security" },
+    { "id": "df3", "from": "iam", "to": "object", "label": "workload-identity access", "variant": "security" },
+    { "id": "df4", "from": "secret", "to": "postgres", "label": "valueFrom credential", "variant": "security" },
+    { "id": "df5", "from": "postgres", "to": "otel", "label": "logs + metrics", "variant": "dashed" },
+    { "id": "df6", "from": "redis", "to": "otel", "label": "queue lag + age", "variant": "dashed" },
+    { "id": "df7", "from": "otel", "to": "grafana", "label": "redacted telemetry", "variant": "emphasis" },
+    { "id": "df8", "from": "iam", "to": "audit", "label": "IAM changes - break-glass", "variant": "security" },
+    { "id": "df9", "from": "grafana", "to": "audit", "label": "immutable security logs", "variant": "dashed" },
+    { "id": "df10", "from": "postgres", "to": "dr", "label": "PITR - cross-region copy", "variant": "emphasis" },
+    { "id": "df11", "from": "object", "to": "dr", "label": "versioning + replication", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "The database role, adapted",
+      "items": [
+        "there is no application database in this repo - dataflow maps to the managed data services the skills enforce and the contracts between them",
+        "the workload contract is stable: Postgres wire protocol, Redis protocol, S3-compatible storage - one cloud-specific module set per cloud implements it",
+        "the database is the truth: losing Redis may delay or repeat work, never corrupt state"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Where the data actually lives",
+      "items": [
+        "Postgres is managed HA with PITR, per-slice schemas and roles provisioned by IaC, RLS applied by migrations, TLS required, private endpoints only",
+        "Redis/Dragonfly uses ACL users per slice restricted to key prefixes and commands, with an explicit eviction policy - noeviction for queues and locks",
+        "object storage is private by default with versioning, lifecycle rules and separate buckets per data class"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Observability and DR as features",
+      "items": [
+        "logs pass PII/secret redaction processors before storage - observability without redaction and retention policy is an anti-pattern",
+        "audit logs, IAM changes and break-glass use ship to the security/audit account, append-only and alarmed",
+        "a backup that has not been restored in a drill does not exist - restore drills run quarterly with recorded evidence and a measured RTO"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "The data that must not leak",
+      "items": [
+        "tenant provider keys never reach clients, code or logs - no-inline-secrets is the Git surface of that",
+        "secrets reach namespaces only through External Secrets or the CSI driver; apps read environment variables or files, never the manager directly",
+        "cross-region backup copies are encrypted with KMS, and per-slice roles mean no application superuser"
+      ]
+    }
+  ]
+}

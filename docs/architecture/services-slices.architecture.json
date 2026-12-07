@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "beautiful-devops - Modules & Walls",
+    "quality_profile": "showcase",
+    "output": "services-slices.architecture.html",
+    "repository": {
+      "url": "https://github.com/Facta-Dev/beautiful-devops",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "09f02d088b7df4d05d82f12d83a4d0d3c8dc4f40"
+    }
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    {
+      "id": "skills",
+      "type": "backend",
+      "label": "skills/",
+      "sublabel": "devops-best-practices · devops-review · devops-port",
+      "sources": [
+        { "path": "skills/devops-best-practices/SKILL.md", "line": 16, "end_line": 45 },
+        { "path": "skills/devops-review/SKILL.md", "line": 15, "end_line": 20 },
+        { "path": "skills/devops-port/SKILL.md", "line": 16, "end_line": 22 }
+      ]
+    },
+    {
+      "id": "references",
+      "type": "backend",
+      "label": "skills/*/references/",
+      "sublabel": "playbook digests · 8-16 KB each",
+      "sources": [
+        { "path": "skills/devops-best-practices/SKILL.md", "line": 31, "end_line": 44 }
+      ]
+    },
+    {
+      "id": "evals",
+      "type": "backend",
+      "label": "skills/*/evals/",
+      "sublabel": "one test case per skill · graders",
+      "sources": [
+        { "path": "skills/devops-best-practices/evals/wire-platform-baseline/case.yaml", "line": 1, "end_line": 5 }
+      ]
+    },
+    {
+      "id": "engine",
+      "type": "backend",
+      "label": "lints/engine.py",
+      "sublabel": "ten rules · scan · selftest",
+      "sources": [
+        { "path": "lints/engine.py", "line": 698, "end_line": 749 },
+        { "path": "lints/engine.py", "line": 775, "end_line": 803 }
+      ]
+    },
+    {
+      "id": "fixtures",
+      "type": "database",
+      "label": "lints/fixtures/",
+      "sublabel": "failing + passing per rule",
+      "sources": [
+        { "path": "lints/engine.py", "line": 806, "end_line": 841 }
+      ]
+    },
+    {
+      "id": "gates",
+      "type": "cloud",
+      "label": "scripts/",
+      "sublabel": "check-lints · skill · examples · package",
+      "sources": [
+        { "path": "scripts/check-lints.sh", "line": 1, "end_line": 17 },
+        { "path": "scripts/check-skill.py", "line": 1, "end_line": 5 },
+        { "path": "scripts/check-examples.py", "line": 1, "end_line": 15 }
+      ]
+    },
+    {
+      "id": "tests",
+      "type": "backend",
+      "label": "tests/",
+      "sublabel": "engine · skill · examples · package",
+      "sources": [
+        { "path": "tests/test_engine.py", "line": 1, "end_line": 14 }
+      ]
+    },
+    {
+      "id": "examples",
+      "type": "backend",
+      "label": "examples/",
+      "sublabel": "review-infra.md · worked review",
+      "sources": [
+        { "path": "examples/review-infra.md", "line": 1, "end_line": 20 }
+      ]
+    },
+    {
+      "id": "manifests",
+      "type": "backend",
+      "label": "Plugin manifests",
+      "sublabel": "plugin.json · .claude-plugin · .agents",
+      "sources": [
+        { "path": "plugin.json", "line": 1, "end_line": 12 }
+      ]
+    },
+    {
+      "id": "playbook",
+      "type": "external",
+      "label": "Playbook",
+      "sublabel": "PLAYBOOK_DEVOPS_INFRA.md",
+      "sources": [
+        { "path": "skills/devops-best-practices/references/landing-zone-and-identity.md", "line": 3, "end_line": 7 }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Skills - one slice per skill",
+      "wraps": ["skills", "references", "evals"]
+    },
+    {
+      "kind": "region",
+      "label": "Enforcement - engine, fixtures, gates, tests",
+      "wraps": ["engine", "fixtures", "gates", "tests"]
+    },
+    {
+      "kind": "region",
+      "label": "Distribution - manifests",
+      "wraps": ["manifests"]
+    },
+    {
+      "kind": "region",
+      "label": "External",
+      "wraps": ["playbook"]
+    }
+  ],
+  "connections": [
+    { "id": "s1", "from": "skills", "to": "references", "label": "links digests" },
+    { "id": "s2", "from": "skills", "to": "evals", "label": "one case per skill" },
+    { "id": "s3", "from": "skills", "to": "engine", "label": "cites lints/ rules", "variant": "emphasis" },
+    { "id": "s4", "from": "engine", "to": "fixtures", "label": "proves each rule fires", "variant": "emphasis" },
+    { "id": "s5", "from": "gates", "to": "engine", "label": "check-lints runs --selftest" },
+    { "id": "s6", "from": "engine", "to": "gates", "label": "backs check-examples" },
+    { "id": "s7", "from": "tests", "to": "engine", "label": "test_engine" },
+    { "id": "s8", "from": "skills", "to": "examples", "label": "worked review" },
+    { "id": "s9", "from": "manifests", "to": "skills", "label": "packages the skills" },
+    { "id": "s10", "from": "skills", "to": "playbook", "label": "restates · cites §N", "variant": "dashed" },
+    { "id": "s11", "from": "references", "to": "playbook", "label": "condensed digests", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "One skill = one playbook slice",
+      "items": [
+        "each skill restates a layer of PLAYBOOK_DEVOPS_INFRA.md and cites the playbook section it restates; deeper material goes to references/ digests (8-16 KB each), keeping every SKILL.md body under 500 lines",
+        "devops-best-practices covers building: everything as code, workload identity, default deny, the Kubernetes baseline, managed data with tested backups, observability, DR, sandbox pools, FinOps",
+        "devops-review and devops-port lean on the best-practices skill for the contract they review or port toward"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "The walls, and their proof",
+      "items": [
+        "the machine-checkable subset lives in lints/engine.py: ten rules, each mapping 1:1 to §4.4 or §5.3, each with a failing and a passing fixture under lints/fixtures/",
+        "the engine reuses the YAML-subset parser from scripts/check-skill.py via a patched sequence branch, so K8s list items like \"- name: api\" parse as maps",
+        "scripts/check-lints.sh fails if a rule stops firing on its failing fixture or fires on its passing one; the four gates (check-skill.py, check-examples.py, check-lints.sh, unittest) must all be green before push"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "The enforcement slice is the truth",
+      "items": [
+        "when the skill text and the engine disagree, the engine wins and the skill text is fixed - the machine gate is the ground truth",
+        "every YAML block in README, CONTRIBUTING, examples/ and the skills must stay silent against the engine or carry a skip reason in scripts/examples.json (first_line pins block order)",
+        "tests/ imports the engine and the check scripts directly, so a change to a rule or a parser is caught by the unit suite before it reaches CI"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "What ships here",
+      "items": [
+        "this repository ships the contract, not a platform: the module layout above is the layout the skills teach and the engine guards, with no cluster, no infra/ tree and no MCP server",
+        "scripts/package-openai-plugin.py builds the reproducible dist ZIP for the ChatGPT/Codex directory - manifest, skills, references, icon, license and privacy policy, eval cases excluded",
+        "the evals are real model runs: each skill has one case (a flawed Deployment, a manifests-plus-module review, a Compose/console port) with prompt, expected outcome and per-file graders"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "beautiful-devops - Runtime Lifecycle: reconcile loop",
+    "quality_profile": "showcase",
+    "output": "runtime-lifecycle.lifecycle.html",
+    "repository": {
+      "url": "https://github.com/Facta-Dev/beautiful-devops.git",
+      "provider": "github",
+      "revision": "09f02d088b7df4d05d82f12d83a4d0d3c8dc4f40"
+    }
+  },
+  "mainPath": ["declare", "gate", "apply", "reconcile", "steady"],
+  "states": [
+    {
+      "id": "declare",
+      "type": "start",
+      "label": "Declare",
+      "sublabel": "IaC + manifests in Git",
+      "step": "01",
+      "tag": "entry",
+      "sources": [{ "path": "skills/devops-best-practices/references/iac-and-kubernetes.md", "line": 8, "end_line": 30 }]
+    },
+    {
+      "id": "gate",
+      "type": "decision",
+      "label": "Plan + review",
+      "sublabel": "policy checks + approval",
+      "step": "02",
+      "tag": "gate",
+      "sources": [{ "path": "skills/devops-best-practices/references/iac-and-kubernetes.md", "line": 32, "end_line": 41 }]
+    },
+    {
+      "id": "apply",
+      "type": "active",
+      "label": "Apply",
+      "sublabel": "from main - pipeline",
+      "step": "03",
+      "sources": [{ "path": "skills/devops-best-practices/references/iac-and-kubernetes.md", "line": 32, "end_line": 49 }]
+    },
+    {
+      "id": "reconcile",
+      "type": "active",
+      "label": "Reconcile",
+      "sublabel": "Argo CD / Flux",
+      "step": "04",
+      "sources": [{ "path": "skills/devops-best-practices/references/iac-and-kubernetes.md", "line": 88, "end_line": 96 }]
+    },
+    {
+      "id": "steady",
+      "type": "success",
+      "label": "Converged",
+      "sublabel": "desired = live",
+      "step": "05",
+      "tag": "done",
+      "sources": [{ "path": "skills/devops-best-practices/references/iac-and-kubernetes.md", "line": 45, "end_line": 47 }]
+    },
+    {
+      "id": "rejected",
+      "type": "failure",
+      "label": "Rejected",
+      "sublabel": "policy check blocks",
+      "tag": "terminal",
+      "sources": [{ "path": "skills/devops-best-practices/references/iac-and-kubernetes.md", "line": 59, "end_line": 72 }]
+    },
+    {
+      "id": "drift",
+      "type": "waiting",
+      "label": "Drift",
+      "sublabel": "nightly plan",
+      "tag": "pause",
+      "sources": [{ "path": "skills/devops-best-practices/references/iac-and-kubernetes.md", "line": 45, "end_line": 47 }]
+    },
+    {
+      "id": "drill",
+      "type": "neutral",
+      "label": "Restore drill",
+      "sublabel": "quarterly - RTO",
+      "tag": "state",
+      "sources": [{ "path": "skills/devops-best-practices/references/data-observability-and-dr.md", "line": 98, "end_line": 104 }]
+    }
+  ],
+  "transitions": [
+    { "id": "t1", "from": "declare", "to": "gate" },
+    { "id": "t2", "from": "gate", "to": "apply", "label": "approved" },
+    { "id": "t3", "from": "gate", "to": "rejected", "label": "policy fails" },
+    { "id": "t4", "from": "rejected", "to": "declare", "label": "resubmit" },
+    { "id": "t5", "from": "apply", "to": "reconcile" },
+    { "id": "t6", "from": "reconcile", "to": "steady" },
+    { "id": "t7", "from": "steady", "to": "drift", "label": "nightly plan" },
+    { "id": "t8", "from": "drift", "to": "reconcile", "label": "reconcile" },
+    { "id": "t9", "from": "steady", "to": "drill", "label": "quarterly" },
+    { "id": "t10", "from": "drill", "to": "steady", "label": "evidence stored" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Everything is code in Git",
+      "items": [
+        "the console is read-only in production: IaC, manifests, policies, dashboards and alerts are all declared, and the declaration is the start state",
+        "plans are PR artifacts and applies run only from main through the pipeline - never from a laptop",
+        "the pipeline order is also the review order: fmt/validate, policy checks, plan, review, apply, drift detection, evidence"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Reconciliation is the runtime",
+      "items": [
+        "GitOps is the async loop: Argo CD or Flux watches desired state and converges the cluster, so convergence is a state, not an event",
+        "drift detection runs nightly and pages when security controls drift - a module invisible to drift detection is half-managed",
+        "a policy that has only been written has no mode: enforcement is a verified property, proved by an apply that rejects a violating manifest"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Failure is a rehearsed path",
+      "items": [
+        "a rejected plan returns to the declared state with the fix; drift returns to reconcile with the corrected desired state",
+        "a backup not restored in a drill does not exist - the drill must run and write its evidence file (date, measured RTO, artifacts)",
+        "unsupported versions are incidents, and break-glass use is a post-mortem event by default"
+      ]
+    }
+  ]
+}

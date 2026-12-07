@@ -1,0 +1,141 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "beautiful-devops - Apply & Drift: the Deferred Delivery Path",
+    "quality_profile": "showcase",
+    "output": "outbox-algorithm.workflow.html",
+    "repository": {
+      "url": "https://github.com/Facta-Dev/beautiful-devops",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "09f02d088b7df4d05d82f12d83a4d0d3c8dc4f40"
+    }
+  },
+  "lanes": [
+    { "id": "author", "label": "Author / CI" },
+    { "id": "pipeline", "label": "Pipeline (main only)" },
+    { "id": "cluster", "label": "Cluster" },
+    { "id": "drift", "label": "Drift detector" }
+  ],
+  "phases": [
+    { "id": "intent", "label": "Durable intent", "fromCol": 0, "toCol": 1 },
+    { "id": "deliver", "label": "Review and apply", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "reconcile", "label": "Converge and reconcile", "fromCol": 4, "toCol": 5 }
+  ],
+  "mainPath": ["plan", "review", "apply", "converge", "drift", "evidence"],
+  "nodes": [
+    {
+      "id": "plan",
+      "lane": "author",
+      "col": 0,
+      "type": "backend",
+      "label": "Plan as a PR artifact",
+      "sublabel": "fmt/validate → policy checks → plan",
+      "sources": [
+        { "path": "skills/devops-best-practices/SKILL.md", "line": 106, "end_line": 113 }
+      ]
+    },
+    {
+      "id": "review",
+      "lane": "pipeline",
+      "col": 1,
+      "type": "security",
+      "label": "Human review of the plan",
+      "sublabel": "read-only credentials",
+      "sources": [
+        { "path": "skills/devops-best-practices/SKILL.md", "line": 106, "end_line": 113 }
+      ]
+    },
+    {
+      "id": "apply",
+      "lane": "pipeline",
+      "col": 2,
+      "type": "backend",
+      "label": "Apply from main",
+      "sublabel": "protected environment - never a laptop",
+      "sources": [
+        { "path": "skills/devops-best-practices/SKILL.md", "line": 106, "end_line": 111 }
+      ]
+    },
+    {
+      "id": "converge",
+      "lane": "cluster",
+      "col": 3,
+      "type": "cloud",
+      "label": "Reality converges",
+      "sublabel": "cluster matches IaC · console read-only",
+      "sources": [
+        { "path": "skills/devops-best-practices/SKILL.md", "line": 48, "end_line": 49 }
+      ]
+    },
+    {
+      "id": "drift",
+      "lane": "drift",
+      "col": 4,
+      "type": "backend",
+      "label": "Nightly drift detection",
+      "sublabel": "pages when security controls drift",
+      "sources": [
+        { "path": "skills/devops-best-practices/SKILL.md", "line": 112, "end_line": 113 }
+      ]
+    },
+    {
+      "id": "evidence",
+      "lane": "author",
+      "col": 5,
+      "type": "backend",
+      "label": "Record evidence",
+      "sublabel": "plan → apply → drift → evidence",
+      "sources": [
+        { "path": "skills/devops-best-practices/SKILL.md", "line": 106, "end_line": 113 }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "o1", "from": "plan", "to": "review", "label": "PR artifact" },
+    { "id": "o2", "from": "review", "to": "apply", "label": "approved plan", "variant": "emphasis" },
+    { "id": "o3", "from": "apply", "to": "converge", "label": "apply from main" },
+    { "id": "o4", "from": "converge", "to": "drift", "label": "matches IaC" },
+    { "id": "o5", "from": "drift", "to": "evidence", "label": "no drift → evidence" },
+    { "id": "o6", "from": "drift", "to": "apply", "label": "drifted → reconcile", "variant": "dashed", "role": "error" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "There is no transactional outbox",
+      "items": [
+        "this repository ships no cluster, no queue and no database, so nothing is enqueued for later delivery and no message survives a process boundary",
+        "the outbox role maps to the everything-as-code deferred handoff the skills teach: the plan (a PR artifact) is the durable record, the pipeline apply is the deferred delivery from main, and nightly drift detection is the reconciliation that pages when reality diverges",
+        "durability is the plan itself - state is remote, encrypted, locked and pipeline-only, and applies never run from a laptop"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "The deferred delivery is the pipeline",
+      "items": [
+        "the §4.2 chain is fmt/validate → policy checks → plan (read-only credentials) → human review of the plan → apply (protected environment) → drift detection → evidence",
+        "plans are PR artifacts and applies run only from main through the pipeline; production applies need infra-owner approval, and security-boundary changes need security approval",
+        "drift detection runs nightly and pages when security controls drift - the read of reality against the durable intent that a transactional outbox's consumer would otherwise perform"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Reconciliation is the guarantee",
+      "items": [
+        "everything is code in Git (§1): IaC, manifests, policies, dashboards and alerts; the cloud console is read-only in production, so the plan is the only writable path to the world",
+        "a drift is not a silent divergence: it pages, and the dashed edge from the detector back to apply shows the reconcile-and-re-apply path that returns reality to the durable intent",
+        "the same discipline applies to backups (§9.2): a backup that has not been restored in a drill does not exist, and a \"tested backup\" claim is only valid when a drill ran and its evidence file exists"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "The reader's answer",
+      "items": [
+        "start at the plan the author writes as a PR artifact, follow review → apply → converge, and finish at the nightly drift detector that records evidence or re-enters the apply path",
+        "the dashed edge is the exception branch: drift pages and reconciles through apply; the main path ends in recorded evidence that the plan, the apply and the drift pass all ran",
+        "agents never hold production credentials (§12): they read plans, drift reports and cost data and open PRs; apply belongs to the pipeline, which is exactly why the delivery is deferred rather than immediate"
+      ]
+    }
+  ]
+}
