@@ -407,8 +407,8 @@ and
 
 ## Architecture diagrams
 
-Diagrams live in `docs/architecture/` as standalone HTML plus the typed JSON
-source, generated with [Archify](https://github.com/tt-a1i/archify) - never
+Architecture diagrams are generated with [Archify](https://github.com/tt-a1i/archify)
+into `docs/architecture/` as standalone HTML plus the typed JSON source - never
 hand-drawn:
 
 ```bash
