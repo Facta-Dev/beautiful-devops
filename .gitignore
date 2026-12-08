@@ -11,3 +11,4 @@ graphify-out/
 __pycache__/
 *.pyc
 *.pyo
+.claude/.costs.json.*
