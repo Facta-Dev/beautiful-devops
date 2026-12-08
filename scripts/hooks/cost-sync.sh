@@ -24,9 +24,11 @@ except Exception: pass' 2>/dev/null)
 root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || exit 0
 [ -z "$root" ] && exit 0
 CLAUDE_STOP_PAYLOAD="$input" python3 - "$root" <<'PY' || true
+import fcntl
 import json
 import os
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -81,20 +83,21 @@ for path in files:
         continue
     for turn in turns:
         model = turn.get("model") or "?"
+        tokens = turn.get("tokens") or {}
         entry = models.setdefault(model, empty())
         entry["turns"] += 1
-        entry["input_tokens"] += turn["tokens"].get("input", 0)
-        entry["output_tokens"] += turn["tokens"].get("output", 0)
-        entry["cache_read_tokens"] += turn["tokens"].get("cache_read", 0)
+        entry["input_tokens"] += tokens.get("input", 0)
+        entry["output_tokens"] += tokens.get("output", 0)
+        entry["cache_read_tokens"] += tokens.get("cache_read", 0)
         entry["cache_write_tokens"] += (
-            turn["tokens"].get("cache_write_5m", 0) + turn["tokens"].get("cache_write_1h", 0)
+            tokens.get("cache_write_5m", 0) + tokens.get("cache_write_1h", 0)
         )
         entry["total_tokens"] = (
             entry["input_tokens"] + entry["output_tokens"]
             + entry["cache_read_tokens"] + entry["cache_write_tokens"]
         )
         try:
-            cost = prices.cost(model, turn["tokens"], turn.get("timestamp"),
+            cost = prices.cost(model, tokens, turn.get("timestamp"),
                                fast=bool(turn.get("fast")))
         except Exception:
             cost = None
@@ -108,43 +111,55 @@ for entry in models.values():
     entry["cost_usd"] = round(entry["cost_usd"], 6)
 
 out = root / ".claude" / "costs.json"
-state = {}
-if out.is_file():
-    try:
-        state = json.loads(out.read_text())
-    except Exception:
-        state = {}
-sessions = state.get("sessions") if isinstance(state.get("sessions"), dict) else {}
-
-now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-sessions[session_id] = {"updated_at": now, "models": models}
-
-# Repo totals = sum of every session's models; recomputed each run so a
-# re-read of one transcript can never double-bill another session.
-aggregate = {}
-for session in sessions.values():
-    for model, entry in (session.get("models") or {}).items():
-        total = aggregate.setdefault(model, empty())
-        total["turns"] += int(entry.get("turns") or 0)
-        for field in FIELDS:
-            total[field] += int(entry.get(field) or 0)
-        total["cost_usd"] += float(entry.get("cost_usd") or 0.0)
-for entry in aggregate.values():
-    entry["total_tokens"] = sum(entry[field] for field in FIELDS)
-    entry["cost_usd"] = round(entry["cost_usd"], 6)
-
-state = {
-    "updated_at": now,
-    "repo": root.name,
-    "currency": "USD",
-    "models": aggregate,
-    "total_tokens": sum(e["total_tokens"] for e in aggregate.values()),
-    "total_cost_usd": round(sum(e["cost_usd"] for e in aggregate.values()), 6),
-    "sessions": sessions,
-}
 out.parent.mkdir(parents=True, exist_ok=True)
-tmp = out.with_name(".costs.json.tmp")
-tmp.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n")
-os.replace(tmp, out)
+
+# Serialize the read-modify-write across concurrent Stop hooks in the same
+# repo: flock + a process-unique temp file so two writers can never interleave.
+with open(out.with_name(".costs.json.lock"), "a+") as lock:
+    fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+    state = {}
+    if out.is_file():
+        try:
+            state = json.loads(out.read_text())
+        except Exception:
+            state = {}
+    sessions = state.get("sessions") if isinstance(state.get("sessions"), dict) else {}
+
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    sessions[session_id] = {"updated_at": now, "models": models}
+
+    # Repo totals = sum of every session's models; recomputed each run so a
+    # re-read of one transcript can never double-bill another session.
+    aggregate = {}
+    for session in sessions.values():
+        for model, entry in (session.get("models") or {}).items():
+            total = aggregate.setdefault(model, empty())
+            total["turns"] += int(entry.get("turns") or 0)
+            for field in FIELDS:
+                total[field] += int(entry.get(field) or 0)
+            total["cost_usd"] += float(entry.get("cost_usd") or 0.0)
+    for entry in aggregate.values():
+        entry["total_tokens"] = sum(entry[field] for field in FIELDS)
+        entry["cost_usd"] = round(entry["cost_usd"], 6)
+
+    state = {
+        "updated_at": now,
+        "repo": root.name,
+        "currency": "USD",
+        "models": aggregate,
+        "total_tokens": sum(e["total_tokens"] for e in aggregate.values()),
+        "total_cost_usd": round(sum(e["cost_usd"] for e in aggregate.values()), 6),
+        "sessions": sessions,
+    }
+    fd, tmp_name = tempfile.mkstemp(prefix=".costs.json.", dir=str(out.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(state, indent=2, sort_keys=True) + "\n")
+        os.replace(tmp_name, out)
+    finally:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
 PY
 exit 0

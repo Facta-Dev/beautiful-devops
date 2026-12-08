@@ -36,8 +36,9 @@ cmd=$(printf '%s' "$input" | sed -n 's/.*"command"[[:space:]]*:[[:space:]]*"\(.*
 has() { printf '%s' "$cmd" | grep -Eq -- "$1"; }
 has_i() { printf '%s' "$cmd" | grep -Eiq -- "$1"; }
 
-# rm with combined -rf/-fr style flags (any single token containing r and f)
-RM_RF='rm[[:space:]]+-[A-Za-z]*([rR][A-Za-z]*f|f[A-Za-z]*[rR])[A-Za-z]*[[:space:]]+'
+# rm with combined -rf/-fr style flags (any single token containing r and f),
+# with an optional --/--no-preserve-root separator before the target.
+RM_RF='rm[[:space:]]+-[A-Za-z]*([rR][A-Za-z]*f|f[A-Za-z]*[rR])[A-Za-z]*([[:space:]]+--[A-Za-z-]*)?[[:space:]]+'
 # end-of-token: whitespace, JSON-escaped newline, a quote, ':', or end
 T='([[:space:]]|\\n|"|:|$)'
 # optional JSON-escaped quote hugging a quoted target
@@ -54,7 +55,7 @@ if has "${RM_RF}${Q}"'(/(etc|usr|var|bin|lib|opt|boot|dev|home|root|Users)(/[^[:
 fi
 
 # git push --force / -f to main or master (--force-with-lease is only a warn).
-if has 'git[[:space:]]+push[[:space:]]' && has "(main|master)${T}" \
+if has 'git[[:space:]]+push[[:space:]]' && has "(^|[^[:alnum:]_/.-])(main|master)${T}" \
    && has "(\\-\\-force${T}|[[:space:]]-f${T})" \
    && ! has '\-\-force-with-lease'; then
   echo "guard-bash: BLOCKED — force-push to main/master violates the append-only history rule." >&2
@@ -87,7 +88,7 @@ if has 'git[[:space:]]+push[[:space:]]' && has '\-\-force-with-lease'; then
 fi
 
 # Destructive SQL outside migrations/tests context.
-if has_i '(drop[[:space:]]+table|truncate)' && ! has '(migrations/|tests/)'; then
+if has_i '(drop[[:space:]]+table|truncate[[:space:]]+table)' && ! has '(migrations/|tests/)'; then
   echo "guard-bash: WARN — DROP TABLE/TRUNCATE outside a migrations/ or tests/ path." >&2
 fi
 

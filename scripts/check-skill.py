@@ -254,8 +254,6 @@ class YamlParser:
                 chunks.append("")
                 self.i += 1
                 continue
-            if self._is_empty(line) and line.lstrip().startswith("#") and content_indent is None:
-                break
             ind = self._indent(line)
             if ind <= key_indent:
                 break
@@ -1193,7 +1191,7 @@ class Checker:
         refs = []
         for match in FILES_REF_RE.finditer(text):
             rel_path = match.group(1)
-            if rel_path.strip(". ") in ("", "."):
+            if rel_path.strip() in ("", "."):
                 continue
             refs.append((rel_path, text[: match.start()].count("\n") + 1))
         if refs and not files_dir.is_dir():

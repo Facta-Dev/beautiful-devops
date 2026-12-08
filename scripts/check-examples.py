@@ -184,20 +184,21 @@ def apply_harness(
                 )
                 continue
             block = by_path[path][index - 1]
-            expected = (spec.get("first_line") or "").strip()
-            actual = first_code_line(block.code)
-            if expected != actual:
-                problems.append(
-                    Problem(
-                        block.path,
-                        block.line,
-                        "error",
-                        "block #%d does not match %s (expected first line %r, found %r); "
-                        "blocks were added, moved, or edited, so update the ledger" % (index, harness_path, expected, actual),
+            if spec.get("first_line") is not None:
+                expected = str(spec["first_line"]).strip()
+                actual = first_code_line(block.code)
+                if expected != actual:
+                    problems.append(
+                        Problem(
+                            block.path,
+                            block.line,
+                            "error",
+                            "block #%d does not match %s (expected first line %r, found %r); "
+                            "blocks were added, moved, or edited, so update the ledger" % (index, harness_path, expected, actual),
+                        )
                     )
-                )
-                block.skip = "ledger out of date"
-                continue
+                    block.skip = "ledger out of date"
+                    continue
             reason = str(spec.get("skip") or "").strip()
             if spec.get("skip") is not None:
                 if not reason:
