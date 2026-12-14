@@ -6,6 +6,17 @@ All notable changes to this project are listed here. Versions follow
 
 ## 2026-12-14
 
+### Added
+
+- `infrastructure-robustness-reviewer` joins the core agent plane (`.claude/agents/core/`):
+  a Facta-Dev customization of the ei2 `aap-robustness` methodology — the Robustness
+  and Fault Tolerance patterns (Ch. 7 of *Agentic Architectural Patterns*, MIT). It
+  keeps the source's reasoning (a five-level robustness ladder, a four-tier check
+  order, findings ranked by what is lost, and the drill-evidence guardrail) and
+  re-anchors every citation to this pack's playbook, reporting in the
+  `devops-review` shape plus one posture line (L1–L5). Provenance also recorded in
+  `.claude/agents/core/CREDITS.md` and the README's Agent kit section.
+
 ### Changed
 
 - The README sibling registry now names the twenty-one implementations of

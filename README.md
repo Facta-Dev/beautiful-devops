@@ -34,7 +34,7 @@ this repository.
 
 ### Changelog
 
-Every change to this repository is recorded in [CHANGELOG.md](CHANGELOG.md) — Keep a Changelog format, dated entries, newest first (see CLAUDE.md for the convention). Latest, in one line: the README sibling registry now counts the twenty-one companions (the three new devops packs joined), and the eval graders' focus front matter is normalized to the `trace` enum the installed CLI accepts.
+Every change to this repository is recorded in [CHANGELOG.md](CHANGELOG.md) — Keep a Changelog format, dated entries, newest first (see CLAUDE.md for the convention). Latest, in one line: the core agent plane adds `infrastructure-robustness-reviewer`, a Facta-Dev customization of the ei2 `aap-robustness` fault-tolerance methodology that reviews IaC, manifests and DR config for failures that are contained, detected and recovered from.
 
 ## The playbooks
 
@@ -150,6 +150,9 @@ This repo carries the platform kit plane from
 [`ai-coding-playbook`](https://github.com/Facta-Dev/ai-coding-playbook):
 `.claude/agents`, `.claude/skills`, `.claude/commands`, and the
 `model-routing:ollama` block in `CLAUDE.md`.
+
+Some agents in this pack are Facta-Dev customizations of ei2 methodology
+agents (https://facta.dev/products/ei2), used under their MIT license.
 
 Verify or repair the wiring from the playbook checkout:
 
