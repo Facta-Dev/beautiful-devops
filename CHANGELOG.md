@@ -19,6 +19,24 @@ All notable changes to this project are listed here. Versions follow
 
 ### Changed
 
+- This pack is now the **hub** of the devops sub-series — the `1` of its own
+  1:n beside the four sibling delivery edges — and gains `deploy-intake`
+  (`.claude/agents/core/deploy-intake.md`), authored from
+  `PLAYBOOK_DEVOPS_INFRA.md` (§1 D16, §2.1, Appendix G): it asks exactly three
+  intake question sets — what to deploy (backend, frontend, or both), where
+  (self-hosted single host, AWS, GCP, Azure, or DigitalOcean), and which form
+  (the standard Tunnel + compose shape or a named add-on) — then routes to the
+  play sections and reviewers (the Appendix G sketch plus
+  `infrastructure-robustness-reviewer`, §4 plus `terraform-reviewer`, §5 plus
+  `kubernetes-reviewer`, the Appendix D CI posture plus
+  `github-actions-reviewer`), hands frontend, CLI/container, and store
+  artifacts to the sibling pack that owns their type, and returns one short
+  deploy plan naming shape, provider posture, gates, and artifact owner.
+- The README's hub section adds the provider-general deploy table — substrate,
+  managed Kubernetes (EKS/GKE/AKS/DOKS), registry (D8), and the CI trust
+  posture per provider (Appendix D: OIDC federation on AWS/GCP/Azure; scoped
+  rotated tokens on DigitalOcean) — for self-hosted single host, DigitalOcean,
+  AWS, GCP, and Azure, grounded only in the play (D1, D3, §5, D8).
 - The README sibling registry now names the twenty-one implementations of
   the playbook series — the three new devops companions,
   [`beautiful-devops-cli`](https://github.com/Facta-Dev/beautiful-devops-cli),

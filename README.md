@@ -32,9 +32,38 @@ teach and enforce the platform and infrastructure contract; they are not the
 product itself — no cluster, no `infra/` tree, and no MCP server ships in
 this repository.
 
+### The devops-series hub
+
+This pack is the **hub** of the devops sub-series — the `1` of its own 1:n,
+exactly as [`ai-coding-playbook`](https://github.com/Facta-Dev/ai-coding-playbook)
+is the 1 for the whole series. It implements `PLAYBOOK_DEVOPS_INFRA.md` and
+routes deploy work to the four sibling delivery edges of the same play:
+
+- [`beautiful-devops-frontend`](https://github.com/Facta-Dev/beautiful-devops-frontend) — frontend deploy recipes (its §4) and `cloud-deploy-reviewer`.
+- [`beautiful-devops-cli`](https://github.com/Facta-Dev/beautiful-devops-cli) — CLI and container release channels with `container-image-reviewer`.
+- [`beautiful-devops-mobile`](https://github.com/Facta-Dev/beautiful-devops-mobile) — mobile store delivery.
+- [`beautiful-devops-extension`](https://github.com/Facta-Dev/beautiful-devops-extension) — extension store delivery.
+
+The hub carries the provider-general deploy configuration; the standard shape
+is §2.1/D16 with the Appendix G sketch, and every column below is grounded in
+the play (D1, D3, §5, D8, Appendix D):
+
+| Provider | Substrate | Kubernetes | Registry | CI trust posture |
+|---|---|---|---|---|
+| Self-hosted single host (the standard) | Cloudflare Tunnel → docker-compose, Nginx edge, no open inbound ports (§2.1) | Add-on by ADR (D16) | Private OCI registry, immutable tags, digest pins (D8, Appendix G) | Host-runner or SSH deploy step (Appendix G); secrets from the host env file (§3.3) |
+| DigitalOcean | Standard shape; App Platform for low-ops services by ADR (D3) | DOKS (D3) | Private OCI registry (D8) | Scoped write-only API/deploy tokens, rotated — no OIDC federation equivalent (Appendix D) |
+| AWS | Standard shape; ECS Fargate / App Runner by ADR (D3) | EKS (D3) | Private OCI registry (D8) | OIDC federation to roles scoped per repo and per environment (Appendix D) |
+| GCP | Standard shape; Cloud Run by ADR (D3) | GKE (D3) | Private OCI registry (D8) | OIDC federation (Appendix D) |
+| Azure | Standard shape; managed container platform by ADR (D3) | AKS (D3) | Private OCI registry (D8) | OIDC federation (Appendix D) |
+
+Start any deploy ask at the [deploy-intake agent](.claude/agents/core/deploy-intake.md)
+— three questions, one plan. The normative source is
+[`PLAYBOOK_DEVOPS_INFRA.md`](https://github.com/Facta-Dev/ai-coding-playbook/blob/main/PLAYBOOK_DEVOPS_INFRA.md)
+(§1 D16, §2.1, Appendix G, Appendix D).
+
 ### Changelog
 
-Every change to this repository is recorded in [CHANGELOG.md](CHANGELOG.md) — Keep a Changelog format, dated entries, newest first (see CLAUDE.md for the convention). Latest, in one line: the core agent plane adds `infrastructure-robustness-reviewer`, a Facta-Dev customization of the ei2 `aap-robustness` fault-tolerance methodology that reviews IaC, manifests and DR config for failures that are contained, detected and recovered from; the backend agent plane adds `terraform-reviewer`, authored from the play (§3, §4, §13, Appendix D), the judgment layer above the policy engine's machine rules, and `github-actions-reviewer`, authored from the play (§12, §13, Appendix D), which judges the CI/CD surface the engine cannot — OIDC trust per provider, `pull_request_target` boundaries, secret exposure paths, runner isolation, and the §12 automation posture; the backend plane also adds `kubernetes-reviewer`, authored from the play's own §5 platform baseline (§5, §13, Appendices A–C), judging workload posture above the floor the engine's eight manifest rules prove — requests/limits QoS, probe design and shutdown, security contexts, namespace tenancy, admission coverage, canary routing, image provenance at admission.
+Every change to this repository is recorded in [CHANGELOG.md](CHANGELOG.md) — Keep a Changelog format, dated entries, newest first (see CLAUDE.md for the convention). Latest, in one line: the core agent plane adds `infrastructure-robustness-reviewer`, a Facta-Dev customization of the ei2 `aap-robustness` fault-tolerance methodology that reviews IaC, manifests and DR config for failures that are contained, detected and recovered from; the backend agent plane adds `terraform-reviewer`, authored from the play (§3, §4, §13, Appendix D), the judgment layer above the policy engine's machine rules, and `github-actions-reviewer`, authored from the play (§12, §13, Appendix D), which judges the CI/CD surface the engine cannot — OIDC trust per provider, `pull_request_target` boundaries, secret exposure paths, runner isolation, and the §12 automation posture; the backend plane also adds `kubernetes-reviewer`, authored from the play's own §5 platform baseline (§5, §13, Appendices A–C), judging workload posture above the floor the engine's eight manifest rules prove — requests/limits QoS, probe design and shutdown, security contexts, namespace tenancy, admission coverage, canary routing, image provenance at admission — and the pack is now the hub of the devops sub-series, having gained `deploy-intake` (`.claude/agents/core/deploy-intake.md`), the intake router that asks the three deploy questions and routes to the play sections, reviewers, and sibling delivery packs.
 
 ## The playbooks
 
