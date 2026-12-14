@@ -79,7 +79,7 @@ the shared contracts (`PLAYBOOK_SECURITY.md`, `PLAYBOOK_TESTS.md`,
 `PLAYBOOK_URLS.md`, `PLAYBOOK_AUDIT.md`, `PLAYBOOK_CLAUDE_CODE.md`) apply
 across the series.
 
-This repository is one of the **fifteen** implementations of the single
+This repository is one of the **twenty-one** implementations of the single
 playbook set (the **1:n** series: `ai-coding-playbook` is the 1, the
 Beautiful repositories are the n). It implements
 `PLAYBOOK_DEVOPS_INFRA.md`; the playbook governs this repository, and
