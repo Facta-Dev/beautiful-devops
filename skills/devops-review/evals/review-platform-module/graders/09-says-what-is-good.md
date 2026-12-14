@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: recall
+focus: trace
 weight: 1
 ---
 

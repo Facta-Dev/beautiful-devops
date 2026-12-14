@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: procedure
+focus: trace
 weight: 1
 ---
 
