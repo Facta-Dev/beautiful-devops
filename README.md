@@ -32,6 +32,10 @@ teach and enforce the platform and infrastructure contract; they are not the
 product itself — no cluster, no `infra/` tree, and no MCP server ships in
 this repository.
 
+### Changelog
+
+Every change to this repository is recorded in [CHANGELOG.md](CHANGELOG.md) — Keep a Changelog format, dated entries, newest first (see CLAUDE.md for the convention). Latest, in one line: the README sibling registry now counts the twenty-one companions (the three new devops packs joined), and the eval graders' focus front matter is normalized to the `trace` enum the installed CLI accepts.
+
 ## The playbooks
 
 These skills are the runnable, machine-checked enforcement of the
