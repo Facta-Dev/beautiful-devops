@@ -34,7 +34,7 @@ this repository.
 
 ### Changelog
 
-Every change to this repository is recorded in [CHANGELOG.md](CHANGELOG.md) — Keep a Changelog format, dated entries, newest first (see CLAUDE.md for the convention). Latest, in one line: the core agent plane adds `infrastructure-robustness-reviewer`, a Facta-Dev customization of the ei2 `aap-robustness` fault-tolerance methodology that reviews IaC, manifests and DR config for failures that are contained, detected and recovered from.
+Every change to this repository is recorded in [CHANGELOG.md](CHANGELOG.md) — Keep a Changelog format, dated entries, newest first (see CLAUDE.md for the convention). Latest, in one line: the core agent plane adds `infrastructure-robustness-reviewer`, a Facta-Dev customization of the ei2 `aap-robustness` fault-tolerance methodology that reviews IaC, manifests and DR config for failures that are contained, detected and recovered from; the backend agent plane adds `terraform-reviewer`, authored from the play (§3, §4, §13, Appendix D), the judgment layer above the policy engine's machine rules, and `github-actions-reviewer`, authored from the play (§12, §13, Appendix D), which judges the CI/CD surface the engine cannot — OIDC trust per provider, `pull_request_target` boundaries, secret exposure paths, runner isolation, and the §12 automation posture; the backend plane also adds `kubernetes-reviewer`, authored from the play's own §5 platform baseline (§5, §13, Appendices A–C), judging workload posture above the floor the engine's eight manifest rules prove — requests/limits QoS, probe design and shutdown, security contexts, namespace tenancy, admission coverage, canary routing, image provenance at admission.
 
 ## The playbooks
 

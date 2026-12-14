@@ -29,9 +29,33 @@ All notable changes to this project are listed here. Versions follow
   is normalized to the `focus: trace` enum the installed CLI accepts, so
   the graders pass validation instead of the harness rejecting the older
   `recall`/`procedure` values.
+- `github-actions-reviewer` joins the backend agent layer
+  (`.claude/agents/backend/`), authored from
+  `PLAYBOOK_DEVOPS_INFRA.md` (§12, §13, Appendix D): it judges the
+  CI/CD surface the policy engine cannot evaluate in context — OIDC trust
+  per provider (the Appendix D AWS sketch and its GCP/Azure equivalents),
+  `pull_request_target` trust boundaries, secret exposure paths, deploy key
+  scoping, runner isolation, and the §12 automation posture (agents read
+  plans and open PRs; never apply, rotate or hold production credentials) —
+  reporting in the pack's one-line BLOCK/WARN/PASS reviewer format with an
+  APPROVE/BLOCK verdict and an explicit cannot-judge residue.
 - Established the changelog convention: every change to this repository
   ships a dated entry here in the same change; README.md carries the
   synthesis and link.
+- `terraform-reviewer` joins the backend agent plane (`.claude/agents/backend/`),
+  authored from this repo's play — the judgment layer above the policy engine's
+  machine rules: plan-vs-apply discipline, state and version locking, module
+  and provider pinning, OIDC federation design for CI versus long-lived keys
+  (§3, §4 of the play + Appendix D), secret-store integration, and
+  provider-portability debt, reported one finding per line in the pack's
+  BLOCK/WARN/PASS shape with an APPROVE/BLOCK verdict and its residue stated.
+- `kubernetes-reviewer` joins the backend agent plane (`.claude/agents/backend/`),
+  authored from the platform play itself (`PLAYBOOK_DEVOPS_INFRA.md`, no adaptation
+  lineage): it judges Kubernetes workload posture beyond the engine's eight manifest
+  machine rules — requests/limits and QoS, probe design and shutdown, security
+  contexts, namespace tenancy, admission coverage, canary routing and image
+  provenance at admission — citing §5 and Appendices A–C per finding in the pack's
+  BLOCK/WARN/PASS shape with an APPROVE/BLOCK verdict and its residue stated.
 
 ## [Unreleased]
 
